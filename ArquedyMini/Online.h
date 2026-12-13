@@ -15,6 +15,8 @@ int current=-1,manual=-1;
 Tick lastRequest=0,lastWarning=0;
 bool rainPending=false;
 Batch result;
+std::atomic<bool> pauseFetch{false};
+bool interrupted(){return pauseFetch || phone::protecting(millis());}
 const char *const api[]={
   "https://api.open-meteo.com/v1/forecast?" ARQ_COORDS
   "&current=temperature_2m,weather_code&hourly=precipitation_probability,precipitation,temperature_2m&forecast_hours=6&timezone=America%2FSao_Paulo",
@@ -32,10 +34,10 @@ bool download(Source id,int year){
   options.url=url;options.crt_bundle_attach=esp_crt_bundle_attach;
   options.timeout_ms=5500;options.disable_auto_redirect=true;
   options.buffer_size=1536;options.buffer_size_tx=768;
-  options.user_agent="ArquedyMini/0.9.2";
+  options.user_agent="ArquedyMini/0.9.3";
   auto client=esp_http_client_init(&options);
   bool ok=false;
-  if(client){
+  if(client && !interrupted()){
     esp_http_client_set_header(client,"Accept-Encoding","identity");
     if(esp_http_client_open(client,0)==ESP_OK){
       esp_http_client_fetch_headers(client);
@@ -43,7 +45,7 @@ bool download(Source id,int year){
         char buf[512];
         Tick start=millis();
         int size=0;
-        while(size<700000 && millis()-start<15000 && !reader->broken && !reader->done()){
+        while(!interrupted() && size<700000 && millis()-start<15000 && !reader->broken && !reader->done()){
           int n=esp_http_client_read(client,buf,sizeof buf);
           if(n<=0)break;
           for(int i=0;i<n;i++)reader->push(buf[i]);
@@ -55,8 +57,8 @@ bool download(Source id,int year){
       }
       esp_http_client_close(client);
     }
-    esp_http_client_cleanup(client);
   }
+  if(client)esp_http_client_cleanup(client);
   delete reader;
   return ok;
 }
@@ -65,8 +67,8 @@ void worker(void* param){
   time_t now=time(nullptr);struct tm d={};localtime_r(&now,&d);
   int year=d.tm_year+1900;
   bool ok=download(id,year);
-  if(ok && id==RESULTS && !result.count)ok=download(id,year-1);
-  completed.store(ok?1:-1);
+  if(ok && !interrupted() && id==RESULTS && !result.count)ok=download(id,year-1);
+  completed.store(interrupted()?-2:ok?1:-1);
   vTaskDelete(nullptr);
 }
 void request(int id,Tick n){
@@ -75,7 +77,12 @@ void request(int id,Tick n){
   manual=id;notice("Solicitado",CURIOUS,n,1000);
 }
 void tick(Tick n){
+  if(fetchBusy && (page==PAIR || phone::protecting(n)))pauseFetch=true;
   int outcome=completed.exchange(0);
+  if(outcome==-2){
+    current=-1;fetchBusy=false;lastRequest=n;
+    return;
+  }
   if(outcome && current>=0){
     Cache& slot=cache[current];slot.failed=outcome<0;slot.attempt=n;
     if(outcome>0){
@@ -89,7 +96,7 @@ void tick(Tick n){
      n-noticed>=duration){
     rainPending=false;lastWarning=n;bell("Chuva possivel em 1h",n);
   }
-  if(fetchBusy || !wifi || !onlineMode || ap || !synced || time(nullptr)<1700000000 ||
+  if(phone::protecting(n) || fetchBusy || !wifi || !onlineMode || ap || !synced || time(nullptr)<1700000000 ||
      busyWeb(n) || n<5000 || n-lastRequest<1400 || page==GAMES || page==PAIR ||
      page==POWER_OFF || page==HIBERNATE || phone::pin>=0 || (phone::linked() && !phone::secure))return;
   int id=manual;
@@ -102,7 +109,7 @@ void tick(Tick n){
   if(id<0)return;
   manual=-1;
   if(ESP.getFreeHeap()<112000)freeFrame();
-  current=id;fetchBusy=true;
+  pauseFetch=false;current=id;fetchBusy=true;
   if(ESP.getFreeHeap()<67000 || ESP.getMaxAllocHeap()<18000 ||
      xTaskCreate(worker,"arq_web",9216,(void*)(intptr_t)id,1,nullptr)!=pdPASS)completed=-1;
 }

@@ -24,7 +24,13 @@ with tempfile.TemporaryDirectory() as tmp:
     source = source.replace("// PORTAL_GLOBALS", portal[portal.index("WebServer http"):portal.index("unsigned failures")])
     source = source.replace("// PORTAL_TICK", portal[portal.index("void networkTick"):portal.index("void panelAction")])
     net.write_text(source, encoding="utf-8")
-    for name in ("power", "check", "net", "feeds"):
+    phone = (work / "Phone.h").read_text(encoding="utf-8")
+    radio = work / "radio.cpp"
+    source = radio.read_text(encoding="utf-8")
+    source = source.replace("// PHONE_EVENTS", phone[phone.index("static std::atomic<bool> inMenu"):phone.index("inline bool protecting")])
+    source = source.replace("// PHONE_ADVERTISE", phone[phone.index("inline bool announce()"):phone.index("static NimBLECharacteristic *media")])
+    radio.write_text(source, encoding="utf-8")
+    for name in ("radio", "power", "check", "net", "feeds"):
         if shutil.which("cl"):
             cmd = ["cl", "/nologo", "/EHsc", "/std:c++17", "/I.", name + ".cpp"]
         else:

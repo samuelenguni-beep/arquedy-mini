@@ -1,4 +1,4 @@
-# Arquedy Mini 0.9.2 | Edição pública
+# Arquedy Mini 0.9.3 | Edição pública
 
 Por padrão, a previsão usa **São Paulo capital**. Para alterar, copie ArquedyMini/Private.h.example para Private.h na mesma pasta. Edite ARQ_CITY com o nome curto em ASCII e ARQ_COORDS com a latitude e longitude decimais da cidade. Mantenha o fuso UTC−3. Use a localização aproximada da cidade. Deixe os campos de Wi-Fi vazios para configurar a rede pelo painel. Nunca publique Private.h nem o binário personalizado.
 
@@ -35,7 +35,7 @@ Os dois comandos gravam o pet, progresso, histórico e ajustes nos blocos altern
 ## Como testar o modo Portátil
 
 1. Abra Painel e confira o IP. Saia da tela e aguarde a sincronização NTP. O Wi-Fi desliga após 60 s da sincronização, respeitando 2 minutos desde o último acesso ao painel. Configuração por ponto de acesso, perguntas pendentes e atualização têm prioridade. Sem sincronização, a rede continua tentando conectar. A reconexão automática ocorre após 6 horas de repouso. Em Painel, B liga antes disso. Sem credenciais iniciais ou rede salva, a edição pública abre a rede de configuração.
-2. Abra Bluetooth e conecte o iPhone como antes. O firmware solicita +9 dBm no pareamento e 0 dBm com conexão segura e sinal de pelo menos -63 dBm. Abaixo de -75 dBm volta a pedir +9 dBm. O rádio desliga após 3 minutos sem conexão em Portátil. Reabra Bluetooth e selecione o perfil para reativar. Os vínculos são preservados.
+2. Abra Bluetooth e conecte o iPhone como antes. O firmware solicita +9 dBm no pareamento e 0 dBm com conexão segura e sinal de pelo menos -63 dBm. Abaixo de -75 dBm volta a pedir +9 dBm. O rádio desliga após 3 minutos sem conexão em Portátil fora da tela Bluetooth. Reabra Bluetooth e selecione o perfil para reativar. Os vínculos são preservados.
 3. Deixe no rosto. Após 15 s sem interação a CPU pode baixar de 160 para 80 MHz. Com os dois rádios desligados e sem contagem ativa ou alertas, o aparelho usa sono leve por até 45 ms entre atividades, com despertar pelos botões. Nos dois modos a tela envia segmentos de pixels alterados. O primeiro quadro e a operação com pouca RAM usam quadro completo.
 4. Registre uma volta e um copo, use Desligar, aguarde a confirmação e religue. Confira os valores e teste Hibernar com o menor intervalo antes de usar por mais tempo. Não conte com alarmes enquanto estiver hibernando.
 
@@ -59,13 +59,43 @@ Se não conectar, em Painel pressione B quando aparecer **Criar rede**. Conecte 
 - **Dados** mostra os últimos 30 dias com atividade registrada e dez treinos encerrados. Baixe uma cópia .arq antes de restaurar. A restauração confere a estrutura e CRC, substitui os registros e reinicia. Use apenas cópias próprias da 0.9. A restauração grava blocos separados. Não desligue durante a escrita.
 - **Sistema** exibe memória, conexão e firmware. Para OTA é necessária uma segunda partição de aplicativo compatível. Autorize segurando B por 3 s em Painel e envie em até 60 s apenas o .ino.bin de aplicação exportado da mesma placa. Use USB quando não houver partição. Não há assinatura digital da imagem. Use somente firmware compilado por você e alimentação estável.
 
-## Bluetooth e o diagnóstico N0 E1
+## Bluetooth e música
 
-**Primeiro teste sem Wi-Fi**. Com a versão principal já gravada, mantenha B pressionado ao ligar e solte quando abrir Bluetooth. O objetivo é deixar apenas o rádio BLE em atividade durante a tentativa. Reiniciar sem segurar o botão volta ao modo normal. O teste não apaga a rede.
+**Teste recomendado para iPhone que encontra o pet, mas dá tempo esgotado**
 
-Escolha B para **Arquedy9** (AMS) ou A para **Arq Som** (HID de mídia). Reinicie para trocar. Os nomes compartilham o rádio. Se o iPhone tiver um vínculo antigo em Meus Dispositivos, esqueça-o. Para limpar os pares BLE do pet, segure B por 3 s no diagnóstico e confirme com B. Isso exclui todos os vínculos BLE dele. Mantenha o iPhone perto. Aceite somente códigos coincidentes e confirme no pet com B. A cancela.
+1. Ligue o pet segurando **B**. Quando aparecer **Teste sem WiFi**, solte B. Esse teste não apaga a rede e ignora a seleção automática.
+2. Na tela de perfis, pressione **B de novo por 1 segundo e solte antes de 3**. Procure **Arq Avisos** em **Ajustes → Bluetooth** no iPhone. O iOS pode reapresentar o nome salvo para o mesmo rádio.
+3. Se o pet pedir comparação, confira os dois números. B aceita e A recusa. Se pedir digitação, use o número mostrado no pet. Ao retomar um vínculo válido, o código pode não aparecer.
+4. Depois de conectar, reinicie sem segurar botões para testar o Wi-Fi junto com o Bluetooth. Em caso de falha, anote todas as linhas do diagnóstico, sem compartilhar PINs. Compare também com B curto na seleção de perfis.
 
-Se ficar em **N0 E1**, o firmware não recebeu o evento de conexão. Não há evidência suficiente para atribuir a causa à antena ou ao telefone. Para testar uma implementação diferente, abra **TesteRadio/TesteRadio.ino**, grave com a mesma tabela, sem apagar a flash, procure MiniTeste e digite o código se solicitado. Esse sketch usa a biblioteca BLE do pacote Espressif e um controle de play/pause, sem Wi-Fi, pet ou NimBLE-Arduino externo. Ele substitui temporariamente o programa principal. Depois, envie novamente ArquedyMini.ino. Não é necessário rodar o teste isolado para usar o restante do projeto.
+| Na seleção de perfis | Nome anunciado | Uso |
+|---|---|---|
+| B curto | Arquedy9 | Controle de música e informações da faixa via AMS |
+| B por 1 s | Arq Avisos | Teste ANCS com pedido de segurança ao conectar e tentativa de usar AMS |
+| A curto | Arq Som | Teclas de mídia HID, sem dados da faixa |
+
+No uso normal, abra **Bluetooth** no menu. Quando já estiver anunciando, A volta ao menu e B abre Música. **Sem conexão, B por 1 s retorna à seleção de perfis.** Para trocar com o telefone conectado, use o teste ao ligar. Os perfis compartilham o mesmo rádio. A opção de avisos do iPhone continua desligada por padrão. Ative-a em **Painel → Pet** para testar a assinatura de notificações e autorize no iPhone se solicitado.
+
+**Reconexão** — o firmware prepara o BLE antes do Wi-Fi. Se houver vínculos, anuncia o último perfil autenticado. Vínculos de versões antigas usam AMS quando ainda não há perfil salvo. O iPhone decide se reconecta. O Wi-Fi espera 8 s quando não há conexão ou aguarda a autenticação e pelo menos 6 s de conexão. Sem vínculos, escolha o perfil no menu. As consultas HTTPS têm uma pausa durante o pareamento e na tela Bluetooth. Uma operação de rede em andamento pode levar alguns segundos para sair. No modo Portátil, o BLE desliga após 3 minutos sem conexão fora da tela Bluetooth.
+
+**Apagar vínculos** — na tela de diagnóstico Bluetooth, B por 3 s abre uma confirmação. B curto apaga todos os pares do pet e A cancela. Esse procedimento é opcional. Não apaga o progresso nem a rede Wi-Fi.
+
+### Como ler o diagnóstico Bluetooth
+
+| Indicador | Significado |
+|---|---|
+| N / E / U | Conexões entregues ao aplicativo, etapa atual e etapa antes da última desconexão |
+| G / F | Eventos de conexão GAP observados e último erro de conexão diferente de zero. G−1 indica que não foi possível registrar o monitor |
+| C | Status da última mudança de criptografia. −1 significa que não foi observada e 0 indica sucesso nesse evento |
+| S / D | Retorno da solicitação de segurança e motivo de desconexão ou erro interno. S0 sozinho não confirma pareamento |
+| A / R / X | Anúncio ativo (1 ou 0), partidas de anúncio feitas pelo firmware e último motivo de término informado pelo rádio |
+| T | 1 indica que o pet conseguiu assinar os avisos ANCS. T0 é esperado quando os avisos estão desativados |
+
+**N0 G0 A1** significa que o pet está anunciando sem ter observado um evento de conexão. Não prova que o iPhone não tentou. **N0 G1 F62**, por exemplo, mostra um evento de falha antes de o aplicativo receber a conexão. F pode permanecer com um erro anterior depois de uma nova tentativa. E6 indica autenticação, E7 busca de música, E8 música pronta e E10 controle HID pronto. Os indicadores são reiniciados na abertura de um novo perfil.
+
+### Teste independente opcional
+
+Para testar uma implementação diferente, abra **TesteRadio/TesteRadio.ino**, grave com a mesma tabela, sem apagar a flash, procure MiniTeste e digite o código se solicitado. Esse sketch usa a biblioteca BLE do pacote Espressif e um controle de play/pause, sem Wi-Fi, pet ou NimBLE-Arduino externo. Ele substitui temporariamente o programa principal. Depois, envie novamente ArquedyMini.ino. Não é necessário rodar o teste isolado para usar o restante do projeto.
 
 No teste independente, N conta conexões, E1 indica anúncio, E2 conexão, E3 código, E4 autenticação e E5 desconexão. D informa erro quando disponível. No principal, U é a etapa anterior à desconexão, S o retorno do pedido de segurança e D o motivo de desconexão. E6 indica autenticação, E7 busca do AMS, E8 música pronta e E10 HID pronto.
 
@@ -93,5 +123,7 @@ python Companion/arquedy.py 192.168.1.50 --modelo nome-do-modelo
 Digite o código atual do painel no terminal e use Perguntar no Safari. A ponte consulta uma pergunta por vez e envia até 80 caracteres para o display. A pergunta fica em RAM por até dois minutos aguardando a ponte. Use Ctrl+C para encerrar. A ponte não inicia sozinha. Opcionalmente acrescente --status com a URL HTTPS de um endpoint seu que aceite HEAD para consultar o estado HTTP a cada cinco minutos. A ponte não instala serviços em VPS nem lê credenciais em servidores. Não foram implantadas integrações específicas com outros aplicativos.
 
 ## Validação e testes
+
+Na versão 0.9.3, a suíte também simula falhas e sucessos GAP, criptografia, reanúncio, escolha do perfil salvo e os intervalos de proteção do rádio. Esses testes não reproduzem uma conexão física com o iPhone.
 
 Para executar os testes de computador, use Python 3 e um terminal com MSVC ou g++ disponível. Rode `python TestesPC/testar.py` na pasta principal. A suíte usa uma cópia temporária sem credenciais. Testa os controles, falhas de gravação e recuperação, atualização parcial do display, rede simulada, previsão, chuva, notícias, futebol, virada de data, animações e 10 mil mudanças de fase. Os leitores também foram exercitados no computador com respostas reais das fontes. A estabilidade do Wi-Fi junto com BLE, o consumo, a iluminação, os alarmes e a atualização OTA precisam de validação na placa.

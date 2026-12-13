@@ -1,6 +1,7 @@
 #pragma once
 #include "Config.h"
 #include "Core.h"
+#include "RadioPolicy.h"
 #if ARQ_BLE
 #include <NimBLEDevice.h>
 #include <NimBLEHIDDevice.h>
@@ -14,11 +15,47 @@ static std::atomic<unsigned> epoch{0}, connectedAt{0},askedAt{0};
 static std::atomic<int> reason{0};
 static std::atomic<bool> requested{false},confirming{false},forgetting{false};
 static NimBLEServer *server;
+static std::atomic<int> stage{0},lastStage{0},securityCode{0},attempts{0};
 static bool hid=false;
+static radio::Profile profile=radio::OFF;
+static std::atomic<bool> inMenu{false},advertising{false},monitor{false},reselect{false};
+static std::atomic<int> gapCount{0},gapError{0},encStatus{-1},advError{0},advRestarts{0};
+static std::atomic<uint32_t> radioAt{0};
+static std::atomic<bool> ancsReady{false};
+static int onGap(ble_gap_event *ev,void*){
+  // Listener only: NimBLE remains responsible for handling the event.
+  if(ev->type==BLE_GAP_EVENT_CONNECT){
+    gapCount++;
+    if(ev->connect.status)gapError=ev->connect.status;
+    else encStatus=-1;
+  }else if(ev->type==BLE_GAP_EVENT_ENC_CHANGE)encStatus=ev->enc_change.status;
+  else if(ev->type==BLE_GAP_EVENT_ADV_COMPLETE)advError=ev->adv_complete.reason;
+  return 0;
+}
+inline bool protecting(uint32_t now){
+  return radio::protect(now,radioAt,enabled,handle>=0,secure,connectedAt);
+}
+inline bool prepare(){
+  if(NimBLEDevice::isInitialized() && monitor)return true;
+  if(!NimBLEDevice::isInitialized() && !NimBLEDevice::init("Arquedy9"))return false;
+  monitor=NimBLEDevice::setCustomGapHandler(onGap);
+  return true;
+}
+inline bool announce(){
+  auto *ad=NimBLEDevice::getAdvertising();
+  if(handle>=0 || stopRequested || reselect)return false;
+  if(!ad->isAdvertising()){
+    if(!ad->start()){advertising=false;stage=12;return false;}
+    advRestarts++;
+  }
+  advertising=ad->isAdvertising();
+  if(handle<0 && advertising && (stage==0 || stage==11 || stage==12))stage=1;
+  return advertising;
+}
 static NimBLECharacteristic *media=nullptr;
 static std::atomic<bool> subscribed{false};
-static std::atomic<int> stage{0},lastStage{0},securityCode{0},attempts{0};
-inline const char *name(){return hid?"Arq Som":"Arquedy9";}
+
+inline const char *name(){return radio::name(profile);}
 inline const char *progress(){
   static const char *labels[]={"Desligado","Anunciando","Link BLE","Seguranca","Codigo","Confirmando","Pareado","Buscando AMS","Musica pronta","Aguardando HID","Controle pronto","Desconectado","Erro ao iniciar"};
   return labels[stage.load()];
@@ -71,10 +108,21 @@ static void update(NimBLERemoteCharacteristic*,uint8_t *p,size_t n,bool){
 }
 struct Callbacks: NimBLEServerCallbacks {
   void onConnect(NimBLEServer*,NimBLEConnInfo &info) override {
-    stage=2;attempts++;securityCode=0;reason=0;requested=false;connectedAt=millis();
+    if(handle>=0 || stopRequested || reselect){server->disconnect(info.getConnHandle());return;}
+    advertising=false;stage=2;attempts++;securityCode=0;requested=false;connectedAt=millis();
+    bool immediate=profile==radio::ALERTS;
+    requested=immediate;
     handle=info.getConnHandle();
+    if(immediate){
+      // ESP-IDF ANCS sequence: request security as soon as the link is up.
+      requested=true;stage=3;
+      int rc=0;
+      if(!NimBLEDevice::startSecurity(info.getConnHandle(),&rc))reason=-3;
+      securityCode=rc;
+    }
   }
-  void onConfirmPassKey(NimBLEConnInfo&,uint32_t number) override {
+  void onConfirmPassKey(NimBLEConnInfo& info,uint32_t number) override {
+    if(handle!=info.getConnHandle())return;
     stage=4;askedAt=millis();confirming=true;pin=int(number);
   }
   uint32_t onPassKeyDisplay() override {
@@ -82,10 +130,13 @@ struct Callbacks: NimBLEServerCallbacks {
     stage=4;askedAt=millis();confirming=false;pin=value;return value;
   }
   void onAuthenticationComplete(NimBLEConnInfo &info) override {
-    pin=-1;confirming=false;reason=0;secure=info.isEncrypted() && info.isAuthenticated();
+    if(handle!=info.getConnHandle())return;
+    pin=-1;confirming=false;secure=info.isEncrypted() && info.isAuthenticated();
     if(secure)stage=6;else server->disconnect(info.getConnHandle());
   }
-  void onDisconnect(NimBLEServer*,NimBLEConnInfo&,int why) override {
+  void onDisconnect(NimBLEServer*,NimBLEConnInfo& info,int why) override {
+    if(handle!=info.getConnHandle())return;
+    ancsReady=false;radioAt=millis();
     lastStage=stage.load();stage=11;reason=why;subscribed=false;confirming=false;
     secure=false;ready=false;handle=-1;pin=-1;epoch++;
     portENTER_CRITICAL(&mux); data=Track{};portEXIT_CRITICAL(&mux);
@@ -115,8 +166,8 @@ static void worker(void*) {
   uint32_t retry=0,lastCheck=0,lastApple=0,rssiAt=0;bool notifications=false;
   for(;;){
     vTaskDelay(pdMS_TO_TICKS(60));
-    if(handle>=0 || !eco || forgetting)idleSince=millis();
-    if(stopRequested && handle>=0){
+    if(handle>=0 || !eco || forgetting || inMenu)idleSince=millis();
+    if((stopRequested || reselect) && handle>=0){
       server->disconnect(handle.load());continue;
     }
     if(session!=epoch.load()){
@@ -124,40 +175,39 @@ static void worker(void*) {
       if(power!=9 && NimBLEDevice::setPower(9))power=9;
       server->deleteClient(); remote=nullptr; ready=false;
       session=epoch.load();retry=lastApple=0;notifications=false;signalDb=-127;alert=-1;
-      if(!forgetting && !stopRequested)NimBLEDevice::startAdvertising();
+      if(!forgetting && !stopRequested && !reselect)announce();
     }
     if(forgetting){
       if(handle>=0){server->disconnect(handle.load());continue;}
       NimBLEDevice::getAdvertising()->stop();
       reason=NimBLEDevice::deleteAllBonds()?0:-2;
-      forgetting=false;NimBLEDevice::startAdvertising();continue;
+      forgetting=false;radioAt=millis();announce();continue;
     }
     if(handle<0){
       // Only the BLE worker releases GATT resources. Keep bonds in NVS.
-      if(stopRequested || (eco && millis()-idleSince>=180000)){
+      if(stopRequested || reselect || radio::canSleep(millis(),idleSince,eco,handle>=0,inMenu)){
         auto *ad=NimBLEDevice::getAdvertising();
         ad->stop();
         vTaskDelay(pdMS_TO_TICKS(100));
         if(handle>=0 || server->getConnectedCount() || ad->isAdvertising() || forgetting ||
-           session!=epoch.load() || (!eco && !stopRequested))continue;
+           session!=epoch.load() || (!stopRequested && !reselect && (!eco || inMenu)))continue;
         if(NimBLEDevice::deinit(true)){
           server=nullptr;media=nullptr;stage=0;pin=-1;ready=false;subscribed=false;
-          signalDb=-127;stopRequested=false;enabled=false;
+          signalDb=-127;stopRequested=false;reselect=false;advertising=false;enabled=false;
           vTaskDelete(nullptr);return;
         }
         idleSince=millis();stage=12;
       }
-      if(millis()-lastCheck>=2000){
+      if(millis()-lastCheck>=750){
         lastCheck=millis();
-        auto *adv=NimBLEDevice::getAdvertising();
-        if(!adv->isAdvertising() && handle<0 && !adv->start())stage=12;
+        if(handle<0)announce();
       }
       continue;
     }
     if(!secure){
       uint32_t now=millis();
-      if(!requested && pin<0 && now-connectedAt>=180){
-        requested=true;stage=3;
+      if(pin<0 && now-connectedAt>=180 && !requested.exchange(true)){
+        stage=3;
         int rc=0;
         if(!NimBLEDevice::startSecurity(handle.load(),&rc))reason=-3;
         securityCode=rc;
@@ -190,7 +240,10 @@ static void worker(void*) {
     if(millis()-connectedAt<1500)continue;
     if(!lastApple || (wantsNotices && !notifications && millis()-lastApple>30000)){
       auto *client=server->getClient(uint16_t(handle.load()));
-      if(client){notifications=appleServices(client,!lastApple);lastApple=millis();}
+      if(client){
+        bool subscribedNow=appleServices(client,!lastApple);lastApple=millis();
+        if(session==epoch.load() && secure){notifications=subscribedNow;ancsReady=subscribedNow;}
+      }
       if(session!=epoch.load())continue;
     }
     if(!ready){
@@ -212,22 +265,24 @@ static void worker(void*) {
       remote->writeValue(&op,1,true);
   }
 }
-inline void begin(bool alternate=false){
+inline void begin(radio::Profile mode=radio::MEDIA){
   if(enabled || server)return;
-  stopRequested=false;hid=alternate;
+  stopRequested=false;reselect=false;profile=mode;hid=mode==radio::KEYS;
+  gapCount=0;gapError=0;encStatus=-1;advError=0;advRestarts=0;attempts=0;
+  lastStage=0;reason=0;securityCode=0;advertising=false;ancsReady=false;
   if(!commands)commands=xQueueCreate(4,sizeof(uint8_t));
-  if(!commands || !NimBLEDevice::init(name())){stage=12;return;}
+  if(!commands || !prepare() || !NimBLEDevice::setDeviceName(name())){stage=12;return;}
   NimBLEDevice::setMTU(247);
   NimBLEDevice::setSecurityAuth(true,true,true);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_YESNO);
   NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
   NimBLEDevice::setSecurityRespKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
   server=NimBLEDevice::createServer();
-  if(!server){stage=12;return;}
+  if(!server){stage=12;NimBLEDevice::deinit(true);return;}
   server->setCallbacks(&cb,false);
   server->advertiseOnDisconnect(false);
-  NimBLEAdvertisementData adv;
-  bool ok=adv.setFlags(6) && adv.setName(name());
+  NimBLEAdvertisementData adv,scan;
+  bool ok=adv.setFlags(6) && scan.setName(name());
   if(hid){
     // Apenas controle de consumidor: play/pause, avancar e voltar.
     NimBLEHIDDevice device(server);
@@ -238,23 +293,27 @@ inline void begin(bool alternate=false){
     device.setHidInfo(0,2);
     device.setReportMap(report,sizeof report);
     media=device.getInputReport(1);
-    if(!media){stage=12;return;}
+    if(!media){stage=12;if(NimBLEDevice::deinit(true))server=nullptr;return;}
     media->setCallbacks(&sub);media->setValue(uint8_t(0));
     ok=ok && adv.setAppearance(0x03c0) && adv.addServiceUUID(NimBLEUUID(uint16_t(0x1812)));
   }else{
-    // Flags 3 + nome 10 + solicitacao AMS 18 = 31 bytes, sem scan response.
-    const uint8_t ams[]={17,0x15,0xdc,0xf8,0x55,0xad,0x02,0xc5,0xf4,0x8e,
-      0x3a,0x43,0x36,0x0f,0x2b,0x50,0xd3,0x89};
-    ok=ok && adv.addData(ams,sizeof ams);
+    // 25 bytes in the primary packet. The active scan carries the name.
+    bool alerts=mode==radio::ALERTS;
+    ok=ok && adv.setAppearance(0x00c0) &&
+       adv.addData(alerts?radio::ancs:radio::ams,sizeof radio::ams);
+    if(alerts)ok=ok && scan.addData(radio::ams,sizeof radio::ams);
   }
   server->start();
   NimBLEDevice::setPower(9);
   auto *ad=NimBLEDevice::getAdvertising();
   ad->setConnectableMode(BLE_GAP_CONN_MODE_UND);
+  ad->enableScanResponse(true);
   ad->setMinInterval(32);ad->setMaxInterval(32);
-  if(!ok || !ad->setAdvertisementData(adv) ||
-    xTaskCreate(worker,"arq_ble",7168,nullptr,1,nullptr)!=pdPASS){stage=12;return;}
-  enabled=true;stage=1;if(!ad->start())stage=12;
+  if(!ok || !ad->setAdvertisementData(adv) || !ad->setScanResponseData(scan) ||
+    xTaskCreate(worker,"arq_ble",7168,nullptr,2,nullptr)!=pdPASS){
+    stage=12;if(NimBLEDevice::deinit(true)){server=nullptr;media=nullptr;}return;
+  }
+  radioAt=millis();enabled=true;announce();
 }
 inline bool send(uint8_t op){return ready && xQueueSend(commands,&op,0)==pdTRUE;}
 }
@@ -263,7 +322,8 @@ namespace phone {
 constexpr bool secure=false,ready=false,enabled=false;
 constexpr int pin=-1;
 inline arq::Track snapshot(){return {};}
-inline void begin(bool=false){}
+inline void begin(radio::Profile=radio::MEDIA){}
+inline bool protecting(uint32_t){return false;}
 constexpr bool hid=false;
 static bool wantsNotices=false;
 static int signalDb=-127;

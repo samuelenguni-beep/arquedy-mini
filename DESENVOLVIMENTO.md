@@ -68,3 +68,9 @@ Revise `git status --short` e `git diff --cached`. Confira se há credenciais no
 - [Bulletin.h](ArquedyMini/Bulletin.h) lê trechos de JSON e RSS com limites de tamanho. [Online.h](ArquedyMini/Online.h) organiza as consultas HTTPS e o cache em RAM. A tarefa de consulta entrega um lote por vez para o loop da interface.
 - [Power.h](ArquedyMini/Power.h) controla o repouso, a atualização parcial e a chave resume1 para retomar contadores em desligamentos confirmados.
 - [TestesPC](TestesPC/testar.py) exercita o código em uma cópia temporária. Rode também os testes em ArquedyMini/tests. Na placa confira o espaço de programa, o heap livre durante HTTPS e a reconexão do iPhone depois de um ciclo de economia.
+
+## Bluetooth 0.9.3
+
+[RadioPolicy.h](ArquedyMini/RadioPolicy.h) define os perfis e intervalos. [Phone.h](ArquedyMini/Phone.h) instala um observador GAP e conserva o processamento padrão do NimBLE-Arduino. O perfil Arq Avisos segue a sequência de solicitação de segurança ao conectar do [exemplo ANCS da Espressif](https://github.com/espressif/esp-idf/tree/master/examples/bluetooth/nimble/ble_ancs). Implementação própria para Arduino, com nome na resposta de varredura e solicitação ANCS no anúncio principal. O último perfil autenticado fica na chave bleMode. A presença de vínculo é verificada antes de reabrir o perfil. Os callbacks não escrevem na flash.
+
+Na placa, compare os três perfis com e sem Wi-Fi, a troca de perfil desconectado, a retomada após reset e a saída do modo Portátil. Confirme música, avisos opcionais e atualização das consultas ao sair da tela de diagnóstico. Não publique dados de pareamento nos relatórios.
