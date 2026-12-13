@@ -4,9 +4,119 @@
 
 Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jogos e as ferramentas da rotina. O pet continua funcionando sem internet. Na rede local, o navegador do celular permite ajustar a personalidade, consultar o progresso e exportar um backup.
 
+## Controles rápidos
+
+No rosto, **toque A para abrir o menu**. Toque A de novo até chegar à opção desejada e toque **B para abrir**. Para voltar ao rosto, **segure A por 1 segundo e solte**.
+
+Se os botões não têm letras, teste no rosto. O que abre o menu é **A** (GPIO 8). O que faz carinho é **B** (GPIO 10).
+
+| Onde você está | O que fazer | Resultado |
+|---|---|---|
+| Rosto | B curto | Faz carinho |
+| Rosto | B por 1 s | Abre o relógio |
+| Rosto | B por 3 s | Abre Energia |
+| Menu | A curto / B curto | Avança / abre a opção destacada |
+| Durante o uso normal | A + B juntos por 2 s | Abre a cor dos olhos |
+| Alerta de alarme, água ou temporizador | A curto / B curto | Adia 5 minutos / dispensa o aviso |
+
+**Solte o botão para executar o comando individual.** Toque curto dura menos de 0,9 s. Para o comando de 1 s, segure cerca de um segundo e solte antes de 3 s. Para o de 3 s, segure pelo menos três segundos e solte. Alertas e confirmações de pareamento têm prioridade sobre os atalhos.
+
+**Como zerar o cronômetro** — se estiver contando, toque B para pausar. Depois segure B por 3 s e solte. Isso apaga também as voltas.
+
+**Como desligar com segurança** — no rosto, segure B por 3 s e solte. Em Energia, toque A para abrir Hibernar. Dê **um toque curto em B** para abrir Desligar. Confira o título da tela, segure B por 3 s e solte. Só retire a alimentação quando aparecer **SALVO / Pode desligar**.
+
+[Rotina e treino](#rotina-e-treino) · [Bluetooth e música](#bluetooth-e-música) · [Wi-Fi e consultas](#wi-fi-e-consultas) · [Pet e aparência](#pet-e-aparência) · [Energia](#energia) · [Jogos](#jogos)
+
 ![Prévia dos 28 estados e expressões do rosto, gerada pelo código de desenho](ArquedyMini/Expressoes.png)
 
-[Guia de instalação e diagnóstico](LEIA-ME.md) · [Controles](ArquedyMini/README.md) · [Desenvolvimento e testes](DESENVOLVIMENTO.md)
+[Guia de instalação e diagnóstico](LEIA-ME.md) · [Controles rápidos](#controles-rápidos) · [Desenvolvimento e testes](DESENVOLVIMENTO.md)
+
+## Guia por tela
+
+### Rotina e treino
+
+As contagens continuam em segundo plano ao voltar ao rosto. Para **pausar**, use B na tela da contagem.
+
+| Tela | A curto | B curto | B segurado e solto |
+|---|---|---|---|
+| Relógio | Menu | Menu | — |
+| Cronômetro | Marca volta enquanto conta. Pausado, abre o menu | Inicia, pausa ou retoma | 3 s com a contagem pausada zera o tempo e apaga as voltas |
+| Voltas | Percorre os últimos cinco tempos acumulados | Menu | — |
+| Foco | Menu | Inicia ou pausa. Durante a pausa automática, antecipa o próximo foco | 3 s com o foco pausado zera o tempo. Durante a pausa automática, encerra a pausa e zera o ciclo |
+| Treino | Registra uma série e reinicia o descanso. A primeira série inicia o treino | Inicia ou pausa o descanso | **1 s encerra e salva o treino ativo**. 3 s com o descanso pausado zera só o descanso |
+| Temporizador | Soma 1 min quando zerado | Inicia, pausa ou retoma | 1 s soma 10 min quando zerado. 3 s com a contagem pausada zera |
+| Hidratação | Menu | Registra 250 ml | 1 s desfaz um copo |
+| Ajustes | Escolhe foco, descanso, meta de água ou lembrete | Altera o valor | 1 s salva e volta ao menu |
+
+Para trocar a duração do foco ou do descanso, primeiro pause e zere a contagem correspondente.
+
+**Configurar um alarme**
+
+1. Em **Alarmes**, toque A para escolher um dos três alarmes.
+2. Toque B para editar a hora. Use A para avançar e B para confirmar.
+3. Use A para avançar um minuto ou B por 1 s para avançar dez minutos.
+4. Toque B para salvar e ativar. Fora da edição, B por 1 s liga ou desliga o alarme selecionado.
+
+### Bluetooth e música
+
+1. Abra **Bluetooth**. Com o rádio desligado, toque **B** para o perfil de música do iPhone (`Arquedy9`, AMS) ou **A** para o controle de mídia (`Arq Som`, HID).
+2. No iPhone, abra **Ajustes → Bluetooth** e selecione o nome escolhido. Se o pet solicitar comparação, confira os códigos. **B** aceita e **A** recusa.
+3. Com o rádio ligado, na tela Bluetooth, A volta ao menu e B abre Música. Para trocar de perfil, reinicie o pet.
+
+| Tela | A curto | B curto | B por 1 s |
+|---|---|---|---|
+| Música / iOS | Próxima faixa | Reproduz ou pausa | Faixa anterior |
+| Volume | Diminui | Aumenta | — |
+
+**Apagar vínculos** — na tela Bluetooth com o rádio ligado, segure B por 3 s e solte. Toque B para apagar **todos** os pares salvos ou A para cancelar.
+
+**Teste sem Wi-Fi** — mantenha B pressionado **ao ligar a placa** e solte quando a seleção de perfil aparecer. Segurar B por 3 s com o rosto já visível abre Energia.
+
+### Wi-Fi e consultas
+
+| Tela | A curto | B curto |
+|---|---|---|
+| Painel | Menu | Executa a ação exibida na última linha. Pode ligar o Wi-Fi, criar a rede de configuração ou desligar o Wi-Fi |
+| Clima | Alterna entre a leitura atual e três previsões | Atualiza a previsão |
+| São Paulo FC | Percorre próximos jogos e resultados | Atualiza a lista exibida |
+| Notícias | Passa à próxima notícia. O texto muda de página sozinho | Atualiza os destaques |
+
+Em **Painel**, B por 3 s autoriza a atualização de firmware via Wi-Fi por 60 segundos quando a placa tem partição OTA. Se uma consulta estiver em andamento, aguarde e tente novamente. Veja [como conectar o celular](#conectar-pelo-celular).
+
+### Pet e aparência
+
+| Tela | A curto | B curto |
+|---|---|---|
+| Meu pet, Conquistas, Diário e Expressões | Próxima página ou item | Menu |
+| Cor dos olhos e Tamanho | Altera a aparência | Salva e volta ao rosto |
+| Acessórios | Próximo item | Compra e equipa, ou equipa se já tiver |
+| Coleção | Próximo estilo | Compra se necessário, equipa e volta ao rosto |
+| Missões, Semana e Sistema | Menu | Menu |
+
+### Energia
+
+| Tela | A curto | B curto | B por 3 s |
+|---|---|---|---|
+| Energia | Abre Hibernar | Alterna entre Mesa e Portátil | — |
+| Hibernar | Escolhe 30, 60, 120, 240 ou 480 minutos | **Abre Desligar** | **Salva e hiberna** pelo tempo escolhido |
+| Desligar | Cancela e volta ao rosto | Sem ação | Salva, confere a gravação e aguarda o corte de energia |
+
+Na hibernação, os botões não acordam a placa e alarmes podem ser perdidos. Aguarde o tempo escolhido ou use reset. Em Desligar, a placa continua alimentada até você cortar a energia. Se aparecer erro de gravação, mantenha o aparelho ligado.
+
+### Jogos
+
+Na seleção, **A** troca de jogo e **B** inicia. No resultado, **A** volta à lista e **B** joga de novo. Para abandonar uma partida e voltar ao rosto, segure A por 1 s e solte.
+
+| Jogo | Como jogar |
+|---|---|
+| Reflexo | Toque B quando o sinal acender. Antecipar perde a rodada |
+| Memória | Aguarde a sequência terminar e repita os toques A e B na mesma ordem |
+| Desvio | A escolhe a esquerda e B a direita. Desvie de 12 obstáculos |
+| Pedra, papel e tesoura | A muda a escolha e B joga. Ganhe três rodadas |
+| Pesca | Toque B quando o marcador estiver na zona verde. Acerte três vezes em 15 s |
+| Equilíbrio | A corrige para a esquerda e B para a direita. Aguente 12 s sem sair dos limites |
+| Corrida | Comece com A e alterne A e B. Complete 24 toques em menos de 10 s |
+| Conta rápida | A se a conta estiver certa, B se estiver errada. Acerte seis contas |
 
 ## Novidades da 0.9.2
 
