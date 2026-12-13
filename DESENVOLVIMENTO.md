@@ -1,0 +1,64 @@
+# Desenvolvimento e validação
+
+## Mapa do projeto
+
+| Arquivo | Responsabilidade |
+|---|---|
+| [ArquedyMini.ino](ArquedyMini/ArquedyMini.ino) e [App.h](ArquedyMini/App.h) | Inicialização, leitura dos botões, navegação, desenho e relógios em segundo plano |
+| [Config.h](ArquedyMini/Config.h) | GPIOs, opções de compilação, rede inicial opcional e fuso padrão UTC−3 |
+| [Core.h](ArquedyMini/Core.h) | Debounce, contadores, estado do pet, registros antigos e interpretação de mensagens AMS |
+| [Life.h](ArquedyMini/Life.h) e [Face.h](ArquedyMini/Face.h) | Humor, expressões, missões, diário e desenho do rosto |
+| [Assistant.h](ArquedyMini/Assistant.h) | Alarmes, hidratação, temporizador e configurações |
+| [Arcade.h](ArquedyMini/Arcade.h) e [Screens.h](ArquedyMini/Screens.h) | Regras dos oito jogos, histórico, pontuação e telas |
+| [Portal.h](ArquedyMini/Portal.h) e [Panel.h](ArquedyMini/Panel.h) | Rede, servidor HTTP, interface do navegador, backup e atualização OTA |
+| [Phone.h](ArquedyMini/Phone.h) | Conexão BLE, AMS, HID, notificações ANCS e hora do telefone |
+
+## Executar os testes no computador
+
+Use C++17 com as verificações de `assert` habilitadas. A partir da raiz, em um terminal Bash com g++:
+
+```bash
+set -eu
+mkdir -p build
+for test in core life assistant arcade faces
+do
+  g++ -std=c++17 "ArquedyMini/tests/$test.cpp" -o "build/$test"
+  (cd build && "./$test")
+done
+```
+
+No Windows, abra o Developer PowerShell do Visual Studio com as ferramentas C++ instaladas.
+
+```powershell
+New-Item -ItemType Directory -Force build | Out-Null
+Push-Location build
+try {
+    foreach ($test in 'core','life','assistant','arcade','faces') {
+        cl.exe /nologo /EHsc /std:c++17 "/Fe:$test.exe" "../ArquedyMini/tests/$test.cpp"
+        if ($LASTEXITCODE) { throw "Erro ao compilar $test" }
+        & "./$test.exe"
+        if ($LASTEXITCODE) { throw "Falha em $test" }
+    }
+} finally {
+    Pop-Location
+}
+```
+
+Os quatro primeiros programas verificam botões, contagem de tempo, CRC, migração, missões, calendário, alarmes e jogos. O quinto gera `faces.raw`, uma sequência de 28 quadros RGB565 de 128 × 128 pixels. Os testes locais não medem consumo, estabilidade da conexão ou comunicação física com a tela.
+
+## Roteiro na placa
+
+- [ ] Verificar o sketch principal no Arduino IDE e anotar uso de flash e RAM. Conferir a capacidade real do módulo antes de selecionar partições.
+- [ ] Manter o rosto visível por mais de um minuto. Verificar os dois botões e o retorno ao rosto sem interromper um cronômetro.
+- [ ] Confirmar que o painel abre pela rede de configuração e depois pela rede doméstica. Conferir se o código muda após reiniciar.
+- [ ] Concluir uma missão, salvar um ajuste e conferir os dados após reiniciar. Testar restauração somente com uma cópia própria e recuperável.
+- [ ] Comparar AMS, HID e TesteRadio. Registrar separadamente conexão, autenticação, controle e leitura de faixa.
+- [ ] Testar o perfil portátil na bateria e confirmar que o dispositivo continua respondendo sem rede.
+
+## Persistência e compatibilidade
+
+O namespace NVS `arquedy` mantém pares de registros com sequência e CRC. As chaves `a/b` são o legado da 0.1, `v4a/v4b` guardam o pet, `auxA/auxB` guardam a rotina e `plus1/plus2` guardam dados adicionais. Preserve as estruturas ou implemente uma migração antes de mudar seu formato. O backup da 0.9 contém progresso e preferências em formato próprio. Trate-o como dado pessoal. As credenciais da rede ficam fora desse arquivo.
+
+## Antes de enviar mudanças
+
+Revise `git status --short` e `git diff --cached`. Confira se há credenciais no código, imagens ou logs. O modelo de configuração deve permanecer vazio. A pasta de testes é exclusiva do computador. O [perfil PlatformIO](ArquedyMini/platformio.ini) é uma alternativa experimental com Huge APP, sem OTA. A atualização via navegador exige outra tabela com espaço para duas imagens.

@@ -1,0 +1,4 @@
+#pragma once
+// Copie para Private.h e edite a cópia. Não versione os dados reais.
+#define ARQ_SSID ""
+#define ARQ_PASSWORD ""
