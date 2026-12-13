@@ -1,4 +1,4 @@
-# Arquedy Mini 0.9.0
+# Arquedy Mini 0.9.2
 
 Consulte LEIA-ME.md na raiz do pacote para instalar, testar o Bluetooth e abrir o painel. Os tempos de 1 s devem ser soltos antes dos 3 s.
 

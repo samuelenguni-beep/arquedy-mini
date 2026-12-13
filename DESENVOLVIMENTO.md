@@ -62,3 +62,9 @@ O namespace NVS `arquedy` mantém pares de registros com sequência e CRC. As ch
 ## Antes de enviar mudanças
 
 Revise `git status --short` e `git diff --cached`. Confira se há credenciais no código, imagens ou logs. O modelo de configuração deve permanecer vazio. A pasta de testes é exclusiva do computador. O [perfil PlatformIO](ArquedyMini/platformio.ini) é uma alternativa experimental com Huge APP, sem OTA. A atualização via navegador exige outra tabela com espaço para duas imagens.
+
+## Serviços e energia da série 0.9
+
+- [Bulletin.h](ArquedyMini/Bulletin.h) lê trechos de JSON e RSS com limites de tamanho. [Online.h](ArquedyMini/Online.h) organiza as consultas HTTPS e o cache em RAM. A tarefa de consulta entrega um lote por vez para o loop da interface.
+- [Power.h](ArquedyMini/Power.h) controla o repouso, a atualização parcial e a chave resume1 para retomar contadores em desligamentos confirmados.
+- [TestesPC](TestesPC/testar.py) exercita o código em uma cópia temporária. Rode também os testes em ArquedyMini/tests. Na placa confira o espaço de programa, o heap livre durante HTTPS e a reconexão do iPhone depois de um ciclo de economia.

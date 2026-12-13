@@ -12,3 +12,10 @@ constexpr int CS_PIN=2, DC_PIN=0, RST_PIN=5, MOSI_PIN=4, CLK_PIN=3;
 constexpr int KEY_A=8, KEY_B=10;
 constexpr int UTC_OFFSET=-3*3600;
 
+
+#ifndef ARQ_CITY
+#define ARQ_CITY "Sao Paulo"
+#endif
+#ifndef ARQ_COORDS
+#define ARQ_COORDS "latitude=-23.55&longitude=-46.63"
+#endif

@@ -7,10 +7,19 @@
 #include <SPI.h>
 #include <time.h>
 #include "Phone.h"
+#ifdef ARDUINO_ARCH_ESP32
+#include <atomic>
+#include <esp_sleep.h>
+#include <driver/gpio.h>
+#include <esp_sntp.h>
+#endif
 #include "Face.h"
 #include "Arcade.h"
 #if ARQ_WEB
 #include <WebServer.h>
+#include <esp_http_client.h>
+#include <esp_crt_bundle.h>
+#include "Bulletin.h"
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include "Panel.h"
@@ -36,6 +45,7 @@ const char *styles[]={"Original","Bigode","Tiara","Diamante"};
 const int costs[]={0,8,15,24};
 Life &life=state.life;
 Acting acting;
+Temper temper;
 Portrait portrait;
 int cursor=0;
 bool wasConnected=false, synced=false, clearing=false;
@@ -66,9 +76,9 @@ void writeSettings(){
   if(!configError){cfg=next;assist.changed=false;}
 }
 Touch touch;
-enum Screen { FACE, MENU, CLOCK, CHRONO, PORTAL, GAMES, POMODORO, GYM, PAIR, PLAYER, COUNTDOWN, WATER, ALARM, LAPS, OPTIONS, STATUS, COLORS, SIZE_PICK, QUESTS, TROPHIES, STORE, JOURNAL, SHOW, STYLES, DAILY, DIAG, VOL, COUNT };
+enum Screen { FACE, MENU, CLOCK, CHRONO, PORTAL, GAMES, POMODORO, GYM, PAIR, PLAYER, COUNTDOWN, WATER, ALARM, LAPS, OPTIONS, STATUS, COLORS, SIZE_PICK, QUESTS, TROPHIES, STORE, JOURNAL, SHOW, STYLES, DAILY, DIAG, VOL, ENERGY, HIBERNATE, POWER_OFF, LOCAL_WEATHER, FOOTBALL, HEADLINES, COUNT };
 Screen page=FACE;
-const char *items[]={"Olhos","Menu","Relogio","Cronometro","Painel","Jogos","Foco","Treino","Bluetooth","Musica / iOS","Temporizador","Hidratacao","Alarmes","Voltas","Ajustes","Meu pet","Cor dos olhos","Tamanho","Missoes","Conquistas","Acessorios","Diario","Expressoes","Colecao","Semana","Sistema","Volume"};
+const char *items[]={"Olhos","Menu","Relogio","Cronometro","Painel","Jogos","Foco","Treino","Bluetooth","Musica / iOS","Temporizador","Hidratacao","Alarmes","Voltas","Ajustes","Meu pet","Cor dos olhos","Tamanho","Missoes","Conquistas","Acessorios","Diario","Expressoes","Colecao","Semana","Sistema","Volume","Energia","Hibernar","Desligar","Clima","Sao Paulo FC","Noticias"};
 static_assert(sizeof items/sizeof *items==COUNT,"menu");
 int selected=CLOCK, hour=-1, minuteOfHour=0;
 bool dirty=false, wifi=false, saveFailed=false;
@@ -121,6 +131,9 @@ void bell(const char *s,Tick n){
 }
 void textLine(const char*,int,uint16_t=white,int=1);
 #include "Portal.h"
+#include "Power.h"
+void scroll(const char*,int,Tick);
+#include "Online.h"
 void gameAction(Tick n,Event e){
   if(game.phase==Arcade::PICK){
     if(e==A)game.id=(game.id+1)%8;
@@ -173,12 +186,14 @@ void action(Event e,Tick n){
       bool earned=!touch.rewarded || n-touch.rewardAt>=60000;
       Mood m=touch.pet(pet,n,life.dailyXP<10);
       if(life.patience<15)m=ANNOYED;
+      if(m==ANNOYED)temper.provoke(n,dice());
       life.pat(pet,earned,m==ANNOYED);dirty=true;
       if(n-lastPet>3600000 && m!=ANNOYED){life.entry(RETURNED);notice("Lembrou de mim?",SWEET,n);}
       else if(phase==ASLEEP)notice("Serio? A essa hora?",ANNOYED,n);
       else notice(life.say(m==HAPPY?phase:m,dice()),m,n);
       lastPet=n;speechAt=n;
     }else if(e==HOLD)page=CLOCK;
+    else if(e==RESET){page=ENERGY;cursor=0;duration=0;}
   }else if(page==MENU){
     if(e==A)selected=selected+1==COUNT?CLOCK:selected+1;
     if(e==B){
@@ -189,7 +204,24 @@ void action(Event e,Tick n){
       if(page==STYLES)cursor=extra.style;
       if(page==GAMES)game.phase=Arcade::PICK;
     }
+#if ARQ_WEB
+  }else if(page>=LOCAL_WEATHER && page<=HEADLINES){online::actionFeed(e,n);
+#endif
   }else if(page==PORTAL){panelAction(e,n);
+  }else if(page==ENERGY){
+    if(e==A){page=HIBERNATE;cursor=0;}
+    if(e==B){
+      extra.portable=!extra.portable;moreDirty=true;commit(n);
+#if ARQ_WEB
+      if(onlineMode)WiFi.setSleep(extra.portable);
+#endif
+      if(!nv || moreError)notice("Erro ao salvar",SAD,n);
+    }
+  }else if(page==HIBERNATE || page==POWER_OFF){
+    if(e==A && page==HIBERNATE)cursor=(cursor+1)%5;
+    else if(e==A)page=FACE;
+    if(e==B && page==HIBERNATE)page=POWER_OFF;
+    else if(e==RESET)ending=true;
   }else if(page==VOL){
     if((e==A || e==B) && !phone::send(e==B?5:6))notice("Conecte o iPhone",DRY,n);
   }else if(page==STYLES){
@@ -203,7 +235,12 @@ void action(Event e,Tick n){
     }
   }else if(page==PAIR){
     if(!phone::enabled){
-      if(e==A || e==B)phone::begin(e==A);
+      if(e==A || e==B){
+#if ARQ_WEB
+        if(fetchBusy){notice("Aguarde a consulta",DRY,n);return;}
+#endif
+        freeFrame();phone::begin(e==A);
+      }
       return;
     }
     if(e==RESET)clearing=true;
@@ -365,6 +402,7 @@ void draw(Tick n){
     textLine("A Adiar 5 min",97,cyan);textLine("B Fechar",112);
   }else if(page==FACE){
     Mood base=life.mood(pet,hour,focus.running,track.playing);
+    if(temper.angry(n) && !focus.running && !track.playing && !life.sleeping(hour))base=ANGRY;
     Mood current=acting.run(base,n,dice());
     if(!note && rest.running)current=SWEAT;
     if(!note && pauseClock.running)current=SLEEPY;
@@ -389,10 +427,26 @@ void draw(Tick n){
     if(page!=STORE && page!=GAMES)textLine(items[page],9,cyan);
     switch(page){
       case PORTAL:panelDraw(n);break;
+#if ARQ_WEB
+      case LOCAL_WEATHER:case FOOTBALL:case HEADLINES:online::drawFeed(n);break;
+#endif
       case GAMES:gameDraw(n);break;
       case STYLES:
         textLine(styles[cursor],30);eyes(DRY,n);accent(cursor);
         snprintf(b,sizeof b,"B Comprar %d",costs[cursor]);textLine(extra.unlocked&(1<<cursor)?"B Equipar":b,102,gold);break;
+      case ENERGY:
+        textLine(extra.portable?"Portatil":"Mesa",30,white,2);
+        textLine("B Trocar modo",61,cyan);
+        textLine("A Hibernar",78);textLine("A 1s Voltar",94,muted);break;
+      case HIBERNATE:
+        snprintf(b,sizeof b,"%u min",naps[cursor]);textLine(b,28,white,2);
+        textLine("A Mudar tempo",51);textLine("B Ir a Desligar",65);
+        textLine("Alarmes pausados",80,gold);
+        textLine("B 3s Hibernar",96,cyan);break;
+      case POWER_OFF:
+        textLine("Salvar e parar?",32,white);
+        textLine("A Cancelar",54);textLine("B 3s e solte",72,cyan);
+        textLine("Aguarde SALVO",90,gold);break;
       case VOL:textLine("A -     B +",48,cyan);textLine("Volume do iPhone",75);break;
       case DAILY:
         snprintf(b,sizeof b,"Pontos %d/12",extra.weekPoints);textLine(b,29);
@@ -543,11 +597,11 @@ void draw(Tick n){
     }
   }
   if(note && code<0){g.fillRect(0,103,128,18,0);scroll(message,108,n-noticed);}
-  if(keys.b.down && !keys.chord && (page==CHRONO || page==POMODORO || page==COUNTDOWN || page==PAIR || page==GYM)){
+  if(keys.b.down && !keys.chord && (page==CHRONO || page==POMODORO || page==COUNTDOWN || page==PAIR || page==GYM || page==HIBERNATE || page==POWER_OFF)){
     Tick d=n-keys.b.since;
     g.fillRect(0,124,d>=3000?128:d*128/3000,4,gold);
   }
-  lcd.drawRGBBitmap(0,0,g.getBuffer(),128,128);
+  present();
 }
 }
 inline void appBegin(){
@@ -568,14 +622,15 @@ inline void appBegin(){
     while(!digitalRead(KEY_B) && millis()<3500)delay(10);
   }else networkBegin();
 #endif
-  seed^=micros();lastMinute=saveAt=millis();
+  seed^=micros();lastMinute=saveAt=millis();resumeAll(lastMinute);
 }
 inline void appTick(){
   using namespace ui;
+  if(parked){delay(100);return;}
   if(!g.getBuffer()){delay(100);return;}
   Tick n=millis();
 #if ARQ_WEB
-  networkTick(n);n=millis();
+  networkTick(n);n=millis();online::tick(n);
 #endif
   if(page==GAMES && (assist.pending || phone::pin>=0))game.pause(n-gameTick);
   gameTick=n;
@@ -660,9 +715,11 @@ inline void appTick(){
   if(grown || badge || done!=life.done || finishedFocus || bonus){
     dirty=true;commit(n);
   }
+  if(ending){finishPower(n);return;}
   if(clearing && n-lastInput>12000)clearing=false;
   if(page==MENU && n-lastInput>=18000)page=FACE;
   if(n-lastFrame>=((page==FACE && !assist.pending && phone::pin<0)?(life.sleeping(hour)?200u:extra.portable?100u:50u):40u)){lastFrame=n;draw(n);}
+  conserve(n);
   delay(1);
 }
 

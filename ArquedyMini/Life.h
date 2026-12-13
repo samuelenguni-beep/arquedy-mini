@@ -37,17 +37,20 @@ struct Life {
     boredom=plus(boredom,sleep?-5:active?-3:2);
     curiosity=plus(curiosity,active?-2:int((dice>>8)%4));
     // O pet descansa depois de pedir atenção, sem ficar preso na tristeza.
-    if(boredom==100){boredom=12;curiosity=35;}
+    if(boredom==100){boredom=30;curiosity=35;}
     if(curiosity==100)curiosity=30;
     if(!day && p.minutes%1440==0)dailyXP=0;
-    if(p.minutes>=phaseUntil){
-      int affectionChance=12+p.bond/4+(pats>15?5:0);
-      int funChance=15+p.joy/8+(p.sets>8?5:0);
-      if(p.focus>p.sets && p.focus>2)affectionChance+=4;
-      int pick=dice%100;
-      affectionChance=affectionChance*(100-sarcasm)/45;funChance=funChance*(100-sarcasm)/45;
-      phase=pick<affectionChance?SWEET:pick<affectionChance+funChance?FUN:DRY;
-      phaseUntil=p.minutes+45+(dice>>10)%136;
+    // Old saves may have up to three hours left. Keep the record layout.
+    const unsigned ceiling=phase==SWEET?8:phase==FUN?15:30;
+    if(p.minutes>=phaseUntil || phaseUntil-p.minutes>ceiling){
+      unsigned warmth=12+p.bond/4+(pats>15?5:0)+(p.focus>p.sets && p.focus>2?4:0);
+      unsigned play=15+p.joy/8+(p.sets>8?5:0);
+      unsigned weights[]={unsigned(5+sarcasm),warmth*(105-sarcasm)/45+1,play*(105-sarcasm)/45+1};
+      weights[phase<=FUN?phase:DRY]=0;
+      unsigned pick=dice%(weights[0]+weights[1]+weights[2]);
+      phase=pick<weights[0]?DRY:pick<weights[0]+weights[1]?SWEET:FUN;
+      unsigned r=dice>>10;
+      phaseUntil=p.minutes+(phase==DRY?10+r%21:phase==SWEET?2+r%7:5+r%11);
     }
   }
   Mood mood(const Pet&p,int h,bool focus,bool playing)const{
@@ -56,8 +59,9 @@ struct Life {
     if(sleeping(h))return ASLEEP;
     if(p.energy<18 || h==21)return SLEEPY;
     if(patience<16)return ANNOYED;
-    if(boredom>85)return SAD;
-    if(boredom>55)return BORED;
+    // More and more sad minutes as boredom grows.
+    if(boredom>=88 || (boredom>=68 && p.minutes%5<(boredom-63)/5))return SAD;
+    if(boredom>=50)return BORED;
     if(curiosity>88)return CURIOUS;
     return Mood(phase);
   }
@@ -353,16 +357,27 @@ inline bool migrate(Save&out,const Record&a,const Record&b){
   auto old=newest(a,b);if(!old)return false;
   out.pet=old->pet;out.life.badgesFor(out.pet);return true;
 }
+struct Temper {
+  Tick since=0,period=0;
+  bool angry(Tick n){
+    if(n-since>=period)period=0;
+    return period!=0;
+  }
+  void provoke(Tick n,uint32_t random){
+    if(!angry(n)){since=n;period=60000u*(1+random%3);}
+  }
+};
 struct Acting {
-  Tick began=0,last=0,interval=14000,length=0;
+  Tick began=0,last=0,interval=9000,length=0;
   Mood act=DRY;
   Mood run(Mood base,Tick now,uint32_t dice,bool wake=false){
+    if(base==ANGRY){length=0;return ANGRY;}
     if(wake){act=SURPRISE;began=last=now;length=1300;}
     if(now-began<length && !wake)return act;
     if(now-last>=interval){
-      last=began=now;interval=12000+((dice>>9)%31000);length=2200;
+      last=began=now;interval=5000+((dice>>9)%15001);length=2200;
       static const Mood pool[]={WINK,LAUGH,SNEEZE,FLY,BUTTERFLY,CONFUSED,SURPRISE,
-        YAWN,LOVE_EYES,PROUD,SHY,CURIOUS,WINK,LAUGH,SWEAT,ANGRY,THINK,BORED};
+        YAWN,LOVE_EYES,PROUD,SHY,CURIOUS,WINK,LAUGH,SWEAT,ANNOYED,THINK,BORED};
       act=pool[dice%18];
       if(base==ASLEEP)act=DREAM;
       else if(base==SLEEPY)act=YAWN;

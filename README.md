@@ -1,6 +1,6 @@
 # Arquedy Mini
 
-**Pet virtual de mesa para ESP32-C3 • Firmware 0.9.0 em testes**
+**Pet virtual de mesa para ESP32-C3 • Firmware 0.9.2 em testes**
 
 Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jogos e as ferramentas da rotina. O pet continua funcionando sem internet. Na rede local, o navegador do celular permite ajustar a personalidade, consultar o progresso e exportar um backup.
 
@@ -8,7 +8,14 @@ Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jo
 
 [Guia de instalação e diagnóstico](LEIA-ME.md) · [Controles](ArquedyMini/README.md) · [Desenvolvimento e testes](DESENVOLVIMENTO.md)
 
-> **Estado da versão** — A lógica foi testada em computador. A compilação completa para o ESP32-C3 e a validação na placa continuam pendentes. O pareamento com iPhone é experimental. Há relato de tempo esgotado antes de aparecer o código. O painel Wi-Fi funciona de forma independente do Bluetooth.
+## Novidades da 0.9.2
+
+- **Clima** com previsão e aviso de chuva para a próxima hora. A cidade padrão é São Paulo e pode ser alterada em Private.h.
+- **São Paulo FC** com os próximos jogos e últimos resultados. **Notícias** com manchetes e resumos do g1.
+- Personalidades mais curtas sem repetição consecutiva. Animações a cada 5 a 20 segundos, raiva temporária e tristeza gradual.
+- Inclui os modos Mesa e Portátil, hibernação e desligamento com verificação da gravação da versão 0.9.1. No rosto, segure B por 3 segundos e solte para abrir Energia.
+
+Nas telas online, A avança e B atualiza. Para receber previsões regulares, mantenha o modo Mesa. Consulte [fontes, privacidade, intervalos e testes](LEIA-ME.md). O uso simultâneo de BLE e HTTPS ainda precisa de teste físico.
 
 ## Primeira gravação
 

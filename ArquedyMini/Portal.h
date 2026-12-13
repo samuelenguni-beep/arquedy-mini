@@ -2,10 +2,22 @@
 // Incluido dentro de ui. O servidor roda no mesmo loop que o menu.
 #if ARQ_WEB
 WebServer http(80);
+bool fetchBusy=false;
+Tick lastHttp=0,ntpAt=0,offlineAt=0;
+bool netNap=false,ntpDone=false;
+std::atomic<bool> gotNtp{false};
+void timeReceived(struct timeval*){gotNtp=true;}
 String question;Tick questionAt=0;
 char panelKey[12]={},hotKey[12]={},inbox[81]={};
 bool ap=false,webRunning=false,onlineMode=true,uploading=false,uploaded=false;
 Tick restartAt=0,otaAt=0,apSince=0,backoff=0;
+bool busyWeb(Tick n){
+  return uploading || uploaded || restartAt || (otaAt && n-otaAt<60000);
+}
+void stopNet(){
+  if(webRunning)http.stop();
+  webRunning=false;WiFi.mode(WIFI_OFF);onlineMode=wifi=ap=false;
+}
 unsigned failures=0;
 const char* fields[]={"X-Arq"};
 String clean(String s,int maxLen=20){
@@ -19,6 +31,7 @@ String clean(String s,int maxLen=20){
 String quote(String s){return String(char(34))+clean(s,240)+char(34);}
 void reply(int code,String t){http.sendHeader("Cache-Control","no-store");http.send(code,"text/plain; charset=utf-8",t);}
 bool auth(){
+  lastHttp=millis();
   if(!panelKey[0] || (backoff && millis()-backoff<30000))return false;
   if(http.header("X-Arq")==panelKey){failures=0;return true;}
   if(++failures>=6){backoff=millis();failures=0;}return false;
@@ -131,7 +144,7 @@ void setupPortal(){
   snprintf(panelKey,sizeof panelKey,"%05u%05u",unsigned(esp_random()%100000),unsigned(esp_random()%100000));
   snprintf(hotKey,sizeof hotKey,"%05u%05u",unsigned(esp_random()%100000),unsigned(esp_random()%100000));
   http.collectHeaders(fields,1);
-  http.on("/",HTTP_GET,[]{http.send_P(200,"text/html; charset=utf-8",html);});
+  http.on("/",HTTP_GET,[]{lastHttp=millis();http.send_P(200,"text/html; charset=utf-8",html);});
   http.on("/state",HTTP_POST,statusJson);
   http.on("/pet",HTTP_POST,[]{applyForm(false);});
   http.on("/routine",HTTP_POST,[]{applyForm(true);});
@@ -178,10 +191,17 @@ void openAp(){
   WiFi.mode(WIFI_AP_STA);ap=WiFi.softAP("Arquedy-Config",hotKey);apSince=millis();
 }
 void networkBegin(){
+  netNap=ntpDone=false;gotNtp=false;
+  esp_sntp_set_time_sync_notification_cb(timeReceived);
   radioOnly=false;onlineMode=true;WiFi.persistent(false);WiFi.mode(WIFI_STA);
   WiFi.setSleep(extra.portable);WiFi.setAutoReconnect(true);
   String net=memory.getString("network","");int i=net.indexOf('\n');
-  if(i>0)WiFi.begin(net.substring(0,i).c_str(),net.substring(i+1).c_str());
+  if(i>0){
+    String id=net.substring(0,i),pass=net.substring(i+1);
+    // Only correct the old private default. Preserve custom networks.
+    if(id==ARQ_SSID && pass+","==ARQ_PASSWORD)pass=ARQ_PASSWORD;
+    WiFi.begin(id.c_str(),pass.c_str());
+  }
   else if(strlen(ARQ_SSID))WiFi.begin(ARQ_SSID,ARQ_PASSWORD);
   else openAp();
 }
@@ -193,19 +213,32 @@ void networkTick(Tick n){
   if(active && !webRunning){http.begin();webRunning=true;}
   if(!active && webRunning){http.stop();webRunning=false;}
   if(webRunning)http.handleClient();
+  n=millis();
+  if(!active || ap)gotNtp=false;
+  if(gotNtp.exchange(false) && active && !ap && !ntpDone){ntpAt=n;ntpDone=true;}
+  if(netNap && (!extra.portable || n-offlineAt>=21600000UL)){networkBegin();return;}
+  if(!fetchBusy && extra.portable && onlineMode && ntpDone && !ap && !busyWeb(n) && page!=PORTAL &&
+     n-ntpAt>=60000 && (!lastHttp || n-lastHttp>=120000) && !question.length()){
+    stopNet();netNap=true;offlineAt=n;
+  }
 }
 void panelAction(Event e,Tick n){
+  if(fetchBusy && (e==RESET || e==B)){notice("Aguarde a consulta",DRY,n);return;}
   if(e==B){
     if(!onlineMode)networkBegin();
     else if(!wifi && !ap)openAp();
-    else{http.stop();webRunning=false;WiFi.mode(WIFI_OFF);onlineMode=wifi=ap=false;}
+    else if(!busyWeb(n)){stopNet();netNap=false;}
   }
   if(e==RESET && canOTA()){otaAt=n;notice("OTA aberta 60 s",DRY,n);}
   if(e==A)page=MENU;
 }
 void panelDraw(Tick n){
   String ip=ap?WiFi.softAPIP().toString():WiFi.localIP().toString();
-  textLine(ap?"Arquedy-Config":wifi?"http://":"Sem rede",25,muted);
+  textLine(ap?"Arquedy-Config":wifi?"http://":netNap?"WiFi em repouso":onlineMode?"Sem conexao":"WiFi desligado",25,muted);
+  if(!ap && !wifi){
+    if(netNap){textLine("Hora sincronizada",52,cyan);textLine("Retorno em ate 6h",74);}
+    else if(onlineMode){textLine("Tentando conectar",48);textLine("Confira o WiFi 2.4G",66,gold);}
+  }
   if(ap||wifi){
     textLine(ip.c_str(),38,cyan);
     textLine("Codigo do painel",53,muted);textLine(panelKey,65,white,2);

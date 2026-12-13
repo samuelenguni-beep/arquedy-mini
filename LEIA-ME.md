@@ -1,9 +1,48 @@
-# Arquedy Mini 0.9.0 • versão de teste
+# Arquedy Mini 0.9.2 | Edição pública
+
+Por padrão, a previsão usa **São Paulo capital**. Para alterar, copie ArquedyMini/Private.h.example para Private.h na mesma pasta. Edite ARQ_CITY com o nome curto em ASCII e ARQ_COORDS com a latitude e longitude decimais da cidade. Mantenha o fuso UTC−3. Use a localização aproximada da cidade. Deixe os campos de Wi-Fi vazios para configurar a rede pelo painel. Nunca publique Private.h nem o binário personalizado.
+
+## Clima, São Paulo FC e notícias
+
+Abra o menu com A, avance com A e toque B para selecionar uma das três telas no fim da lista. Dentro da tela, A avança, B solicita uma atualização da fonte exibida e A por 1 segundo leva de volta ao rosto. A hora precisa estar ajustada para validar os certificados HTTPS. As buscas rodam no próprio ESP32, uma por vez, sem chave de API ou computador auxiliar.
+
+| Tela | Conteúdo | Atualização com Wi-Fi ligado |
+| --- | --- | --- |
+| Clima | Temperatura atual, condição do céu e três previsões horárias com probabilidade e volume de chuva | 15 min |
+| São Paulo FC | Até três próximos jogos e três resultados, com mandante à esquerda e horário de Brasília. A alterna os jogos e muda entre as listas | Agenda a cada 6 h e resultados a cada hora |
+| Notícias | Quatro destaques recentes do g1 com título e resumo do próprio feed. As páginas de cada notícia avançam a cada 6,2 segundos | 30 min |
+
+O aviso de chuva aparece no rosto quando a próxima hora da previsão indica pelo menos 60% de probabilidade ou 0,2 mm. Há um intervalo mínimo de uma hora entre avisos. Durante o sono fica silencioso. É uma previsão aproximada, sem garantia de chuva. Para acompanhar a chuva durante o dia, use Mesa. No modo Portátil, o Wi-Fi pode ficar desligado por seis horas. A atualização manual com B religa a rede e pede dados novos.
+
+O indicador “Ha 12m” significa que a última leitura tem 12 minutos. Uma falha preserva a leitura anterior em RAM e aparece na tela. Os dados da internet são descartados ao reiniciar. Quando os rádios estão ocupados com pareamento, atualização ou uma consulta, aguarde a conclusão. Em caso de falta de memória, teste a consulta antes de iniciar o Bluetooth. Não é necessário alterar o esquema de partições de uma 0.9.1 que já utilize Minimal SPIFFS de 1,9 MB com OTA.
+
+**Fontes e privacidade**. [Open-Meteo](https://open-meteo.com/en/docs) fornece as previsões, com [atribuição CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Verifique os termos antes do uso comercial. A consulta envia as coordenadas configuradas para a cidade. A [ESPN](https://www.espn.com.br/futebol/time/_/id/2026/sao-paulo) recebe o código do clube e a temporada. O [g1](https://g1.globo.com/rss/g1/) fornece o RSS. Os provedores veem o IP da conexão. Os pedidos não incluem nome, senha, código do painel ou progresso. As fontes de futebol e notícias podem mudar de formato ou ficar indisponíveis.
+
+## Personalidade
+
+A fase sarcástica dura 10 a 30 minutos, a carinhosa de 2 a 8 e a brincalhona de 5 a 15. O sorteio exclui a fase anterior. A transição de um salvamento antigo que exceder o novo limite ocorre no próximo minuto de uso. Sono, foco, música e reações podem ter prioridade. Animações espontâneas começam a cada 5 a 20 segundos. Insistir em carinhos rápidos pode provocar de 1 a 3 minutos de raiva. Com a falta de atividade, o tédio passa a alternar com momentos de tristeza que se tornam mais frequentes até o pet se recuperar. Os registros de progresso mantêm o formato da série 0.9.
+
+## Energia, hibernação e desligamento
+
+Segure B no rosto por 3 segundos e solte para abrir Energia. As três telas também aparecem no fim do menu. Segure A por 1 segundo e solte para voltar ao rosto.
+
+- **Energia**. B alterna Mesa e Portátil. A abre Hibernar. O modo anterior é preservado. Instalações novas começam em Mesa, com o painel disponível continuamente quando conectado.
+- **Hibernar**. A escolhe 30, 60, 120, 240 ou 480 minutos. Segure B por 3 segundos e solte para salvar e entrar em sono profundo. O despertar é pelo tempo escolhido, reset ou religamento. A e B não acordam o sono profundo nesta montagem. O controlador do display dorme, mas a luz de fundo pode continuar acesa por estar ligada à alimentação. Alarmes nesse intervalo podem ser perdidos.
+- **Desligar**. Na tela Hibernar, toque B curto para abrir Desligar. A cancela. Segure B por 3 segundos e solte para confirmar. Corte a energia somente ao ver **SALVO / Pode desligar**. O aparelho aguarda sem avançar o jogo. Use reset ou religue para voltar. Em caso de erro mantenha ligado e tente novamente. A placa não corta fisicamente a alimentação.
+
+Os dois comandos gravam o pet, progresso, histórico e ajustes nos blocos alternados da 0.9.0, conferindo a leitura. A chave adicional resume1 guarda cronômetro, voltas, treino, séries, descanso, foco, pausa, temporizador e lembretes adiados. A retomada confere a integridade e as versões dos blocos. Contadores ativos continuam do ponto salvo. Tempo sem energia não conta. Partidas em curso, rascunhos, conexões e mensagens transitórias não fazem parte da retomada. O backup .arq mantém seu formato anterior e não inclui resume1. A gravação periódica continua a cada 10 minutos quando há alterações e em eventos importantes. Se houver queda antes da confirmação, ainda pode haver perda de alterações recentes.
+
+## Como testar o modo Portátil
+
+1. Abra Painel e confira o IP. Saia da tela e aguarde a sincronização NTP. O Wi-Fi desliga após 60 s da sincronização, respeitando 2 minutos desde o último acesso ao painel. Configuração por ponto de acesso, perguntas pendentes e atualização têm prioridade. Sem sincronização, a rede continua tentando conectar. A reconexão automática ocorre após 6 horas de repouso. Em Painel, B liga antes disso. Sem credenciais iniciais ou rede salva, a edição pública abre a rede de configuração.
+2. Abra Bluetooth e conecte o iPhone como antes. O firmware solicita +9 dBm no pareamento e 0 dBm com conexão segura e sinal de pelo menos -63 dBm. Abaixo de -75 dBm volta a pedir +9 dBm. O rádio desliga após 3 minutos sem conexão em Portátil. Reabra Bluetooth e selecione o perfil para reativar. Os vínculos são preservados.
+3. Deixe no rosto. Após 15 s sem interação a CPU pode baixar de 160 para 80 MHz. Com os dois rádios desligados e sem contagem ativa ou alertas, o aparelho usa sono leve por até 45 ms entre atividades, com despertar pelos botões. Nos dois modos a tela envia segmentos de pixels alterados. O primeiro quadro e a operação com pouca RAM usam quadro completo.
+4. Registre uma volta e um copo, use Desligar, aguarde a confirmação e religue. Confira os valores e teste Hibernar com o menor intervalo antes de usar por mais tempo. Não conte com alarmes enquanto estiver hibernando.
 
 ## Atualizar a placa
 
 1. Extraia todo o ZIP em uma pasta nova. Abra **ArquedyMini/ArquedyMini.ino**. O programa principal é esse. TesteRadio é um segundo programa para isolar falhas.
-2. No Arduino IDE, mantenha a placa, o tamanho de flash e a tabela de partições usados na versão 0.5. Deixe **Erase All Flash** desativado. Use o pacote esp32 da Espressif 3.3.10, NimBLE-Arduino 2.6.0, Adafruit GFX, Adafruit BusIO e Adafruit ST7735 and ST7789. Faça Verificar antes de enviar. A gravação substitui o firmware anterior. Se o tamanho exceder o limite, confira as partições e o backup antes de mudar a tabela. O perfil PlatformIO pressupõe uma placa compatível de 4 MB e Huge APP sem OTA.
+2. No Arduino IDE, mantenha a placa, o tamanho de flash e a tabela de partições da sua instalação anterior. Deixe **Erase All Flash** desativado. Use o pacote esp32 da Espressif 3.3.10, NimBLE-Arduino 2.6.0, Adafruit GFX, Adafruit BusIO e Adafruit ST7735 and ST7789. Faça Verificar antes de enviar. A gravação substitui o firmware anterior. Se o tamanho exceder o limite, confira as partições e o backup antes de mudar a tabela. O perfil PlatformIO pressupõe uma placa compatível de 4 MB e Huge APP sem OTA.
 3. Na primeira inicialização, sem rede salva, o firmware cria a rede temporária **Arquedy-Config**. Para definir uma rede inicial no computador, copie o [modelo de configuração](ArquedyMini/Private.h.example) para `ArquedyMini/Private.h` e edite somente a cópia. A rede salva pelo painel tem prioridade sobre esse arquivo. Não publique o arquivo local ou binários com credenciais. O projeto não configura criptografia de flash.
 
 4. O pet preserva as chaves da 0.4 e da 0.5 e adiciona registros alternados de 620 bytes com CRC. A importação da 0.1 permanece disponível. O progresso comum é salvo a cada 10 minutos com mudanças. Eventos importantes antecipam o salvamento. Os relógios de atividades em andamento não são restaurados ao desligar.
@@ -53,7 +92,6 @@ python Companion/arquedy.py 192.168.1.50 --modelo nome-do-modelo
 
 Digite o código atual do painel no terminal e use Perguntar no Safari. A ponte consulta uma pergunta por vez e envia até 80 caracteres para o display. A pergunta fica em RAM por até dois minutos aguardando a ponte. Use Ctrl+C para encerrar. A ponte não inicia sozinha. Opcionalmente acrescente --status com a URL HTTPS de um endpoint seu que aceite HEAD para consultar o estado HTTP a cada cinco minutos. A ponte não instala serviços em VPS nem lê credenciais em servidores. Não foram implantadas integrações específicas com outros aplicativos.
 
-## Estado dos testes
+## Validação e testes
 
-Foram verificados os tipos e a sintaxe dos dois sketches com Clang para RISC-V e os cabeçalhos instalados. Testes C++ em computador exercitam jogos, progresso, horários, menus offline e interpretação de mensagens simuladas. A compilação completa com o GCC da Espressif não foi possível por erro de realocação de DLL neste Windows. Não há .bin validado. Wi-Fi, renderização na placa, iPhone, consumo real, backup em flash, acesso pelo Safari, OTA, previsão e ponte com serviços reais ainda precisam de validação física ou de rede.
-
+Para executar os testes de computador, use Python 3 e um terminal com MSVC ou g++ disponível. Rode `python TestesPC/testar.py` na pasta principal. A suíte usa uma cópia temporária sem credenciais. Testa os controles, falhas de gravação e recuperação, atualização parcial do display, rede simulada, previsão, chuva, notícias, futebol, virada de data, animações e 10 mil mudanças de fase. Os leitores também foram exercitados no computador com respostas reais das fontes. A estabilidade do Wi-Fi junto com BLE, o consumo, a iluminação, os alarmes e a atualização OTA precisam de validação na placa.

@@ -7,6 +7,7 @@
 #include <atomic>
 namespace phone {
 using arq::Track;
+static std::atomic<bool> eco{false}, stopRequested{false};
 static std::atomic<int> handle{-1}, pin{-1};
 static std::atomic<bool> secure{false}, ready{false}, enabled{false};
 static std::atomic<unsigned> epoch{0}, connectedAt{0},askedAt{0};
@@ -108,14 +109,22 @@ inline bool linked(){return handle>=0;}
 // Todas as operações GATT bloqueantes ficam fora da tarefa de desenho.
 static void worker(void*) {
   NimBLERemoteCharacteristic *remote=nullptr;
-  unsigned session=0;
+  unsigned session=epoch.load();
+  uint32_t idleSince=millis();
+  int power=9;
   uint32_t retry=0,lastCheck=0,lastApple=0,rssiAt=0;bool notifications=false;
   for(;;){
     vTaskDelay(pdMS_TO_TICKS(60));
+    if(handle>=0 || !eco || forgetting)idleSince=millis();
+    if(stopRequested && handle>=0){
+      server->disconnect(handle.load());continue;
+    }
     if(session!=epoch.load()){
+      idleSince=millis();
+      if(power!=9 && NimBLEDevice::setPower(9))power=9;
       server->deleteClient(); remote=nullptr; ready=false;
       session=epoch.load();retry=lastApple=0;notifications=false;signalDb=-127;alert=-1;
-      if(!forgetting)NimBLEDevice::startAdvertising();
+      if(!forgetting && !stopRequested)NimBLEDevice::startAdvertising();
     }
     if(forgetting){
       if(handle>=0){server->disconnect(handle.load());continue;}
@@ -124,6 +133,20 @@ static void worker(void*) {
       forgetting=false;NimBLEDevice::startAdvertising();continue;
     }
     if(handle<0){
+      // Only the BLE worker releases GATT resources. Keep bonds in NVS.
+      if(stopRequested || (eco && millis()-idleSince>=180000)){
+        auto *ad=NimBLEDevice::getAdvertising();
+        ad->stop();
+        vTaskDelay(pdMS_TO_TICKS(100));
+        if(handle>=0 || server->getConnectedCount() || ad->isAdvertising() || forgetting ||
+           session!=epoch.load() || (!eco && !stopRequested))continue;
+        if(NimBLEDevice::deinit(true)){
+          server=nullptr;media=nullptr;stage=0;pin=-1;ready=false;subscribed=false;
+          signalDb=-127;stopRequested=false;enabled=false;
+          vTaskDelete(nullptr);return;
+        }
+        idleSince=millis();stage=12;
+      }
       if(millis()-lastCheck>=2000){
         lastCheck=millis();
         auto *adv=NimBLEDevice::getAdvertising();
@@ -147,6 +170,9 @@ static void worker(void*) {
       rssiAt=millis();int8_t rssi;
       if(!ble_gap_conn_rssi(handle.load(),&rssi))signalDb=rssi;
     }
+    int db=signalDb.load();
+    int target=!eco || db<-75 ? 9 : db>=-63 ? 0 : power;
+    if(target!=power && NimBLEDevice::setPower(target))power=target;
     if(hid){
       ready=subscribed.load() && secure.load();
       stage=ready?10:9;
@@ -188,8 +214,8 @@ static void worker(void*) {
 }
 inline void begin(bool alternate=false){
   if(enabled || server)return;
-  hid=alternate;
-  commands=xQueueCreate(4,sizeof(uint8_t));
+  stopRequested=false;hid=alternate;
+  if(!commands)commands=xQueueCreate(4,sizeof(uint8_t));
   if(!commands || !NimBLEDevice::init(name())){stage=12;return;}
   NimBLEDevice::setMTU(247);
   NimBLEDevice::setSecurityAuth(true,true,true);
@@ -204,7 +230,7 @@ inline void begin(bool alternate=false){
   bool ok=adv.setFlags(6) && adv.setName(name());
   if(hid){
     // Apenas controle de consumidor: play/pause, avancar e voltar.
-    static NimBLEHIDDevice device(server);
+    NimBLEHIDDevice device(server);
     uint8_t report[]={0x05,0x0c,0x09,0x01,0xa1,0x01,0x85,0x01,
       0x15,0,0x25,1,0x75,1,0x95,5,0x09,0xcd,0x09,0xb5,0x09,0xb6,0x09,0xe9,0x09,0xea,
       0x81,2,0x95,3,0x81,3,0xc0};
