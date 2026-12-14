@@ -74,3 +74,11 @@ Revise `git status --short` e `git diff --cached`. Confira se há credenciais no
 [RadioPolicy.h](ArquedyMini/RadioPolicy.h) define os perfis e intervalos. [Phone.h](ArquedyMini/Phone.h) instala um observador GAP e conserva o processamento padrão do NimBLE-Arduino. O perfil Arq Avisos segue a sequência de solicitação de segurança ao conectar do [exemplo ANCS da Espressif](https://github.com/espressif/esp-idf/tree/master/examples/bluetooth/nimble/ble_ancs). Implementação própria para Arduino, com nome na resposta de varredura e solicitação ANCS no anúncio principal. O último perfil autenticado fica na chave bleMode. A presença de vínculo é verificada antes de reabrir o perfil. Os callbacks não escrevem na flash.
 
 Na placa, compare os três perfis com e sem Wi-Fi, a troca de perfil desconectado, a retomada após reset e a saída do modo Portátil. Confirme música, avisos opcionais e atualização das consultas ao sair da tela de diagnóstico. Não publique dados de pareamento nos relatórios.
+
+## Memória do display e consultas online
+
+O IndexedCanvas mantém um índice por pixel e expande cada trecho alterado para RGB565 na saída. A paleta de 256 cores é compartilhada pelas telas e mantém os índices estáveis entre quadros. Ao acrescentar cores, mantenha o total do firmware dentro desse limite.
+
+Cada quadro ocupa 16.384 bytes, além da paleta compartilhada de 512 bytes e dos controles. A linha de conversão usa 256 bytes na pilha. O quadro anterior é opcional e pode ser liberado antes das consultas. A economia nessa situação é de aproximadamente 15,5 KiB.
+
+Em Clima, leia a mensagem junto com o valor. “RAM livre” informa os bytes livres antes de criar a tarefa. “Bloco RAM” informa o maior bloco disponível. A linha RAM mostra os dois valores ao vivo em KiB. Os limites continuam em 67.000 e 18.000 bytes, respectivamente. Para validar na placa, repita o teste com o mesmo perfil Bluetooth e confira também os jogos e as notícias.

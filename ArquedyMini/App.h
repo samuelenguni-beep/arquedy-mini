@@ -28,7 +28,8 @@
 namespace ui {
 using namespace arq;
 Adafruit_ST7735 lcd(CS_PIN,DC_PIN,RST_PIN);
-GFXcanvas16 g(128,128);
+#include "IndexedCanvas.h"
+IndexedCanvas g;
 Preferences memory;
 Save state;
 Plus extra;
