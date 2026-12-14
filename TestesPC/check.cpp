@@ -4,7 +4,17 @@ int main(){
   using namespace ui;appBegin();
   for(timer=0;timer<65000;timer+=40)appTick();
   assert(page==FACE);
-  action(A,timer);action(A,timer);action(B,timer);assert(page==CHRONO);
+  assert(tab==PET_TAB);
+  action(A,timer);action(B,timer);assert(page==POMODORO);
+  action(B,timer);assert(focus.running);
+  action(B,timer);assert(!focus.running);
+  action(BACK,timer);action(A,timer);action(B,timer);
+  assert(page==STATUS && cursor==0);
+  for(int i=1;i<=3;i++){action(A,timer);assert(cursor==i%3);}
+  action(BACK,timer);action(A,timer);assert(tab==MENU_TAB);
+  action(B,timer);assert(page==MENU);
+  for(int i=0;i<COUNT && selected!=CHRONO;i++)action(A,timer);
+  action(B,timer);assert(page==CHRONO);
   action(B,timer);action(BACK,timer);timer+=5000;appTick();assert(watch.total==5000);
   for(int i=0;i<COUNT;i++){page=Screen(i);draw(timer);}
   page=COUNTDOWN;action(A,timer);assert(cfg.minutes==6);

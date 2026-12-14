@@ -4,7 +4,7 @@ Consulte LEIA-ME.md na raiz do pacote para instalar, testar o Bluetooth e abrir 
 
 ## Funções e controles
 
-A curto avança, B seleciona, A por 1 s volta ao rosto. Ambos por 2 s abrem cores. O toque individual é reconhecido ao soltar. Os tempos funcionam em segundo plano. A tela dos olhos continua sem indicador de bateria.
+No rosto, A alterna PET, FOCO, STATUS e MENU. Em PET, B faz carinho. Nos demais atalhos, B abre a tela. No menu, A curto avança, B seleciona, A por 1 s volta ao rosto. Ambos por 2 s abrem cores. O toque individual é reconhecido ao soltar. Os tempos funcionam em segundo plano. A tela dos olhos continua sem indicador de bateria.
 
 | Tela | Uso |
 |---|---|

@@ -4,15 +4,25 @@
 
 Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jogos e as ferramentas da rotina. O pet continua funcionando sem internet. Na rede local, o navegador do celular permite ajustar a personalidade, consultar o progresso e exportar um backup.
 
+## Interface em teste
+
+O início mostra a hora, a temperatura externa da cidade configurada e a contagem de foco. A meta diária considera os minutos de sessões concluídas. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
+
+![Nove telas simuladas com dados de exemplo](ArquedyMini/Telas.png)
+
 ## Controles rápidos
 
-No rosto, **toque A para abrir o menu**. Toque A de novo até chegar à opção desejada e toque **B para abrir**. Para voltar ao rosto, **segure A por 1 segundo e solte**.
+No rosto, **toque A até destacar MENU e confirme com B**. Toque A de novo até chegar à opção desejada e toque **B para abrir**. Para voltar ao rosto, **segure A por 1 segundo e solte**.
 
-Se os botões não têm letras, teste no rosto. O que abre o menu é **A** (GPIO 8). O que faz carinho é **B** (GPIO 10).
+Se os botões não têm letras, teste no rosto. O que muda o atalho é **A** (GPIO 8). O que confirma a seleção é **B** (GPIO 10).
 
 | Onde você está | O que fazer | Resultado |
 |---|---|---|
-| Rosto | B curto | Faz carinho |
+| Rosto | A curto | Alterna entre PET, FOCO, STATUS e MENU |
+| PET | B curto | Faz carinho |
+| FOCO | B curto | Abre a contagem. Outro toque em B inicia ou pausa |
+| STATUS | B curto | Mostra a meta diária. A alterna entre produtividade, atributos e perfil |
+| MENU | B curto | Abre a lista de funções |
 | Rosto | B por 1 s | Abre o relógio |
 | Rosto | B por 3 s | Abre Energia |
 | Menu | A curto / B curto | Avança / abre a opção destacada |
@@ -156,7 +166,7 @@ Nas telas online, A avança e B atualiza. Para receber previsões regulares, man
 1. Baixe o projeto em **Code → Download ZIP**, extraia a pasta inteira e abra [ArquedyMini.ino](ArquedyMini/ArquedyMini.ino) no Arduino IDE. Mantenha os arquivos da pasta juntos.
 2. No gerenciador de placas, instale **esp32 by Espressif Systems**. A referência usada na análise de código é a versão **3.3.10**. No gerenciador de bibliotecas, instale **Adafruit GFX Library**, **Adafruit ST7735 and ST7789 Library**, **Adafruit BusIO** e **NimBLE-Arduino 2.6.0** de h2zero.
 3. Selecione a placa ESP32-C3 correspondente ao módulo e a porta USB. Confira flash, partições e [pinagem](ArquedyMini/Config.h). Use **Verificar** antes de **Carregar**. Em atualizações, preserve o esquema de partições e mantenha a opção de apagar toda a flash desativada.
-4. No rosto, toque em **A** para entrar no menu. Use **A** para avançar e **B** para selecionar. Segure **A** por cerca de um segundo para voltar ao rosto.
+4. No rosto, use **A** até destacar **MENU** e confirme com **B**. Use **A** para avançar e **B** para selecionar. Segure **A** por cerca de um segundo para voltar ao rosto.
 
 ## Conectar pelo celular
 
@@ -183,7 +193,7 @@ A iluminação do modelo de referência está ligada diretamente à alimentaçã
 
 | Área | O que experimentar |
 |---|---|
-| Pet | Veja as 28 expressões no menu, faça carinho com B e ajuste o sarcasmo pelo painel. A energia, o afeto e os hábitos influenciam as reações. |
+| Pet | Veja as 28 expressões no menu, faça carinho com B em PET e ajuste o sarcasmo pelo painel. A energia, o afeto e os hábitos influenciam as reações. |
 | Jogos | Reflexo, memória, desvio, pedra-papel-tesoura, pesca, equilíbrio, corrida e conta rápida. Há recordes, moedas e metas semanais. |
 | Rotina | Pomodoro com pausas automáticas, cronômetro com voltas, temporizador, três alarmes, hidratação e registro de treinos. |
 | Dados | Histórico de até 30 dias, dez treinos e backup local. O firmware grava mudanças periódicas a cada dez minutos e antecipa algumas gravações. |

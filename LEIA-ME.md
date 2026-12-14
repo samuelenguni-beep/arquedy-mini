@@ -2,9 +2,11 @@
 
 Por padrão, a previsão usa **São Paulo capital**. Para alterar, copie ArquedyMini/Private.h.example para Private.h na mesma pasta. Edite ARQ_CITY com o nome curto em ASCII e ARQ_COORDS com a latitude e longitude decimais da cidade. Mantenha o fuso UTC−3. Use a localização aproximada da cidade. Deixe os campos de Wi-Fi vazios para configurar a rede pelo painel. Nunca publique Private.h nem o binário personalizado.
 
+Para personalizar a saudação do relógio, adicione por exemplo `#define ARQ_USER "Ana"` ao seu `Private.h` local. Use até oito caracteres sem acentos. Sem essa opção, o relógio mostra apenas a saudação.
+
 ## Clima, São Paulo FC e notícias
 
-Abra o menu com A, avance com A e toque B para selecionar uma das três telas no fim da lista. Dentro da tela, A avança, B solicita uma atualização da fonte exibida e A por 1 segundo leva de volta ao rosto. A hora precisa estar ajustada para validar os certificados HTTPS. As buscas rodam no próprio ESP32, uma por vez, sem chave de API ou computador auxiliar.
+Selecione MENU com A e confirme com B, avance com A e toque B para selecionar uma das três telas no fim da lista. Dentro da tela, A avança, B solicita uma atualização da fonte exibida e A por 1 segundo leva de volta ao rosto. A hora precisa estar ajustada para validar os certificados HTTPS. As buscas rodam no próprio ESP32, uma por vez, sem chave de API ou computador auxiliar.
 
 | Tela | Conteúdo | Atualização com Wi-Fi ligado |
 | --- | --- | --- |
@@ -49,7 +51,7 @@ Os dois comandos gravam o pet, progresso, histórico e ajustes nos blocos altern
 
 ## Abrir o painel no iPhone
 
-Na tela do rosto, toque A. Passe por Relógio e Cronômetro até **Painel**, confirme com B. Aguarde a conexão. No Safari, na mesma rede local, digite http:// seguido do IP exibido. Digite no painel o código de 10 dígitos do pet. Ele muda ao reiniciar. Use somente em Wi-Fi particular de confiança, pois o servidor usa HTTP local. Não encaminhe portas para a internet.
+Na tela do rosto, selecione MENU com A e confirme com B. Avance com A até **Painel** e confirme com B. Aguarde a conexão. No Safari, na mesma rede local, digite http:// seguido do IP exibido. Digite no painel o código de 10 dígitos do pet. Ele muda ao reiniciar. Use somente em Wi-Fi particular de confiança, pois o servidor usa HTTP local. Não encaminhe portas para a internet.
 
 Se não conectar, em Painel pressione B quando aparecer **Criar rede**. Conecte o telefone à rede Arquedy-Config usando o código WiFi mostrado no display. O outro código é para entrar no painel. Use o IP mostrado, abra Sistema e informe uma nova rede de 2,4 GHz. O ponto de acesso dura dez minutos. Se já estiver conectado, B desliga o Wi-Fi e outro toque o religa. Os dois códigos não fazem parte do backup.
 
@@ -103,7 +105,7 @@ A tela Música controla faixas e exibe progresso quando o iOS fornece os dados. 
 
 ## Botões e novidades
 
-A avança, B confirma, A por 1 s volta ao rosto e ambos por 2 s abrem cores. O controle considera o momento de soltar. Na tela principal B faz carinho.
+A avança, B confirma, A por 1 s volta ao rosto e ambos por 2 s abrem cores. O controle considera o momento de soltar. Na tela principal, A alterna entre PET, FOCO, STATUS e MENU. Com PET selecionado, B faz carinho.
 
 - **Jogos** traz Reflexo, Memória, Desvio, Pedra/Papel/Tesoura, Pesca, Equilíbrio, Corrida e Conta Rápida. A seleciona e B inicia. Siga a dica no display. Em Desvio escolha a pista livre. Em Pesca solte B na zona verde três vezes. Em Corrida alterne A e B. Na conta, A significa sim e B não. A tela final permite A para escolher outro e B para repetir. As oito primeiras vitórias diárias dão 10 XP e 2 moedas cada. Recordes de pontuação são maiores quando o resultado é melhor.
 - **Semana** concede 10 moedas ao atingir 12 pontos. Uma vitória vale um e um foco concluído vale dois. Quatro novos selos acompanham primeira vitória, 25 vitórias, meta de foco e coleção completa. A virada usa data válida. **Coleção** vende bigode, tiara e diamante. Há detalhes visuais progressivos até o nível 50.
