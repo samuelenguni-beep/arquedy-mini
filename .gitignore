@@ -18,3 +18,18 @@ __pycache__/
 build/
 .DS_Store
 Thumbs.db
+
+# Configuração privada, cópias e credenciais do túnel
+.env.*
+!.env.example
+Private.h.*
+!Private.h.example
+*.rar
+*.7z
+*.pem
+*.key
+*.p12
+*.pfx
+*.bak
+*.bak-*
+.cloudflared/

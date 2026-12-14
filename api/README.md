@@ -44,7 +44,40 @@ Para ver falhas, use `sudo docker compose logs --tail 40 api`. Para parar apenas
 
 ## HTTPS e placa
 
-O Compose publica a porta apenas no endereço local da VPS. Antes de usar o ESP32, aponte o DNS do seu subdomínio para a VPS e configure o proxy reverso do servidor com certificado público válido e cadeia completa. Mantenha a porta 18765 fora da internet. Se já utiliza Caddy no próprio Ubuntu, acrescente ao arquivo existente um bloco como este, substituindo o domínio
+O Compose publica a API em `127.0.0.1:18765`. Escolha uma das opções abaixo. Nos exemplos, substitua `api.exemplo.com` pelo domínio da instalação.
+
+### Cloudflare Tunnel
+
+Esta foi a configuração usada no teste confirmado em 14/12/2026. O serviço `cloudflared` roda no Ubuntu, com o túnel gerenciado localmente. O ESP32 usa HTTPS até a Cloudflare. O conector acessa a API por HTTP no próprio host. Mantenha a porta 18765 restrita à VPS.
+
+1. Confirme que a consulta local em `/health` funciona. Salve uma cópia do arquivo ativo do túnel fora do repositório.
+2. Adicione o bloco abaixo à lista `ingress` existente, antes de qualquer regra abrangente que aceite esse domínio. Preserve as demais rotas e deixe a regra geral por último.
+
+```yaml
+  - hostname: api.exemplo.com
+    service: http://127.0.0.1:18765
+```
+
+3. Valide o arquivo e confirme que o teste da URL seleciona a porta 18765. Ajuste o caminho se o serviço usar outro arquivo.
+
+```bash
+sudo cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate
+sudo cloudflared tunnel --config /etc/cloudflared/config.yml ingress rule https://api.exemplo.com/v1/resumo
+```
+
+4. No DNS da zona, crie um CNAME com proxy ativado para o subdomínio escolhido, apontando para `<UUID-do-tunel>.cfargotunnel.com`. Substitua o identificador localmente. O painel DNS permite criar esse registro mesmo quando o comando de DNS da VPS não encontra `cert.pem`.
+5. Após validar, reinicie o serviço em uma janela adequada. Com uma única réplica, as outras aplicações do túnel podem ficar brevemente indisponíveis.
+
+```bash
+sudo systemctl restart cloudflared
+sudo systemctl is-active cloudflared
+```
+
+Se o túnel deixar de funcionar, restaure a cópia anterior, valide e reinicie o serviço. Não publique o arquivo do túnel, certificados ou credenciais. Consulte a [documentação das regras locais](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/configuration-file/).
+
+### Proxy reverso convencional
+
+Se já utiliza Caddy no próprio Ubuntu, acrescente ao arquivo existente um bloco como este, substituindo o domínio
 
 ```caddyfile
 api.exemplo.com {
@@ -53,6 +86,25 @@ api.exemplo.com {
 ```
 
 Se usa Nginx ou um painel no host, encaminhe o subdomínio para `http://127.0.0.1:18765` preservando o cabeçalho Authorization. Em um proxy dentro de outro contêiner, o endereço local aponta para o próprio contêiner. Nesse caso configure uma rede Docker compartilhada e use o serviço `api:8080`. Não instale outro proxy nas mesmas portas. Teste `https://api.exemplo.com/health` e repita o teste do resumo com a URL HTTPS real.
+
+### Teste externo
+
+Na pasta `api/` da VPS, ajuste o domínio e confira a resposta pública e o resumo autenticado. O teste lê o token localmente e imprime apenas o estado das fontes e as contagens de cartões.
+
+```bash
+base=https://api.exemplo.com
+curl -fsS "$base/health" | python3 -m json.tool
+token=$(sed -n 's/^API_TOKEN=//p' .env)
+printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- "$base/v1/resumo" |
+  python3 -c 'import json,sys
+d=json.load(sys.stdin)
+assert d["v"] == 1
+for k in ("weather","next","results","news"):
+    print(k, len(d[k]["cards"]) if d[k] else "indisponível")'
+unset token
+```
+
+### Firmware
 
 Adicione apenas as duas linhas abaixo ao seu `ArquedyMini/Private.h` local, preservando suas configurações. Substitua os exemplos pela URL real e pelo valor de API_TOKEN gerado na VPS. Nunca publique esse arquivo, o .env, o token ou o binário personalizado.
 

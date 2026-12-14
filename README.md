@@ -6,7 +6,9 @@ Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jo
 
 **API opcional para VPS** · [Instalação no Ubuntu com Docker e configuração no ESP32](api/README.md). Sem `ARQ_API_URL`, as consultas diretas continuam ativas.
 
-## Interface em teste
+**Teste na placa em 14/12/2026** — O responsável pelo projeto confirmou o funcionamento do [firmware 99c96c9](https://github.com/samuelenguni-beep/arquedy-mini/commit/99c96c910cb37a2462319ccd6bccc32f19e57408) com a API hospedada em Ubuntu, Docker Compose e Cloudflare Tunnel. Veja [como reproduzir a instalação](api/README.md#cloudflare-tunnel) e [como testar o resumo](api/README.md#teste-externo).
+
+## Interface
 
 O início mostra a hora e a temperatura externa da cidade configurada. A aba PET mostra o nível e o XP. Toque em A para ver a contagem em FOCO, a meta diária em STATUS ou a opção selecionada em MENU. A meta diária considera os minutos de sessões concluídas. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
 
