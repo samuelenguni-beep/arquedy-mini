@@ -1,9 +1,18 @@
 #include <cassert>
 #include <cstdio>
 #include "TouchInput.h"
+#include "FT6336.h"
 using F=arq::Finger;
 using arq::Tick;
 int main(){
+  int sx=0,sy=0;
+  uint8_t packet[]={1,0x80,209,0x31,24}; // contact, track 3, portrait (209,280)
+  assert(ft6336::decode(packet,sx,sy)==ft6336::DOWN && sx==280 && sy==30);
+  packet[0]=0;assert(ft6336::decode(packet,sx,sy)==ft6336::UP);
+  packet[0]=2;assert(ft6336::decode(packet,sx,sy)==ft6336::CANCEL);
+  packet[0]=1;packet[2]=255;assert(ft6336::decode(packet,sx,sy)==ft6336::CANCEL);
+  uint8_t edge[]={1,0,0,0,0};
+  assert(ft6336::decode(edge,sx,sy)==ft6336::DOWN && sx==0 && sy==239);
   F f;
   auto feed=[&](bool pressed,Tick t,int x=160,int y=80,int scene=0){
     return f.sample(pressed,x,y,t,scene,scene==1,scene==0);

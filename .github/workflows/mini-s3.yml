@@ -19,7 +19,7 @@ jobs:
           url=https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index --additional-urls "$url"
           arduino-cli core install esp32:esp32@3.3.10 --additional-urls "$url"
-          arduino-cli lib install "NimBLE-Arduino@2.6.0" "Adafruit GFX Library" "Adafruit ILI9341" "Adafruit FT6206 Library"
+          arduino-cli lib install "NimBLE-Arduino@2.6.0" "Adafruit GFX Library" "Adafruit ILI9341"
       - name: Compilar para ESP32-S3
         run: arduino-cli compile --fqbn esp32:esp32:esp32s3:PartitionScheme=huge_app,USBMode=hwcdc --output-dir build ArquedyMini
       - uses: actions/upload-artifact@v4

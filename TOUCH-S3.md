@@ -5,7 +5,7 @@ Use a versão com FT6336G capacitivo. A seleção do ESP32-S3 ativa este conjunt
 ## Instalação pelo Arduino IDE
 
 1. Baixe o [ZIP desta versão](https://github.com/samuelenguni-beep/arquedy-mini/archive/refs/heads/esp32s3-touch-28.zip), extraia e abra **ArquedyMini/ArquedyMini.ino**.
-2. Instale **esp32 by Espressif Systems 3.3.10**, **NimBLE-Arduino 2.6.0**, **Adafruit GFX Library**, **Adafruit BusIO**, **Adafruit ILI9341** e **Adafruit FT6206 Library**. O áudio usa ESP_I2S do pacote ESP32.
+2. Instale **esp32 by Espressif Systems 3.3.10**, **NimBLE-Arduino 2.6.0**, **Adafruit GFX Library**, **Adafruit BusIO** e **Adafruit ILI9341**. O áudio usa ESP_I2S do pacote ESP32.
 3. Selecione **ESP32S3 Dev Module**, **Huge APP (3MB No OTA)**, **Hardware CDC and JTAG** e o tamanho de flash da placa. Grave por USB. Essa partição não permite atualização OTA.
 4. Para personalizar a rede, mantenha Private.h apenas localmente. As funções Wi-Fi, BLE e consultas usam a configuração do projeto existente.
 
@@ -30,6 +30,7 @@ Para as demais funções, use a tabela A/B do [guia principal](README.md). Confi
 
 ## Teste na placa
 
+- Na partida, confira as faixas vermelha, verde, azul, branca e preta, nessa ordem. A indicação Touch 0x38 OK confirma comunicação I²C. A leitura direta por Wire dispensa a biblioteca FT6206. Em caso de falha, o firmware tenta novamente a cada cinco segundos.
 - Confira a orientação em paisagem. Toque em Menu e abra uma opção acima e outra abaixo da seleção. Teste Início e Cores. Ao mudar a paleta, confira se o LED acompanha os olhos.
 - Deixe o aparelho sem toque. Com a opção automática ligada por padrão, o PWM muda de 255 para 128 após 60 s e para zero após 120 s. O LED apaga junto. O primeiro toque com a tela apagada só desperta. Confira se o cronômetro continuou contando. A hibernação manual é separada e usa o tempo escolhido para acordar.
 - Confira o som inicial, o carinho e o aviso do temporizador. Em Sistema, observe a variação do microfone. Se faltar som, consulte o monitor serial a 115200 e confirme a polaridade de AUDIO_EN da sua revisão. Foi usada a indicação LOW para tocar e HIGH para silenciar.

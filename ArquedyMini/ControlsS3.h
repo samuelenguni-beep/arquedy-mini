@@ -30,7 +30,15 @@ Event readFinger(Tick n){
   static Tick poll=0;
   if(n-poll<10)return NONE;
   poll=n;
-  int x=0,y=0;bool pressed=point(x,y);
+  int x=0,y=0;
+  auto result=point(x,y);
+  if(result==ft6336::ERROR || result==ft6336::CANCEL){
+    // A failed transaction or second finger must never confirm a long press.
+    finger.ignore=true;finger.down=false;keys.b.down=false;
+    if(!touchOK){finger.last=millis();finger.light=255;light(255);}
+    return NONE;
+  }
+  bool pressed=result==ft6336::DOWN;
   int scene=sceneId();
   auto cmd=finger.sample(pressed,x,y,n,scene,scene==MENU,scene==FACE);
   light(finger.light);

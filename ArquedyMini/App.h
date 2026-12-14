@@ -676,7 +676,7 @@ inline void appBegin(){
   setenv("TZ","BRT3",1);tzset();setupPortal();
 #if ARQ_TOUCH
   int bx=0,by=0;
-  radioOnly=point(bx,by) && bx>=240 && by>=60 && by<120;
+  radioOnly=point(bx,by)==ft6336::DOWN && bx>=240 && by>=60 && by<120;
   finger.ignore=radioOnly;
 #else
   radioOnly=!digitalRead(KEY_B);
