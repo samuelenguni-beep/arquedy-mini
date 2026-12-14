@@ -3,7 +3,15 @@
 #if ARQ_WEB
 namespace online {
 using namespace feeds;
+// Diagnostic build. Only the existing completion signal publishes worker data.
+struct Report {
+  const char *stage="Aguardando";
+  int code=0;
+  void set(const char *s,int v=0){stage=s;code=v;}
+};
+Report pendingReport;
 struct Cache {
+  Report report;
   Batch data;
   Tick at=0,attempt=0;
   bool valid=false,failed=false;
@@ -29,7 +37,7 @@ bool download(Source id,int year){
   if(id==RESULTS)snprintf(url,sizeof url,"%s&season=%d",api[id],year);
   else snprintf(url,sizeof url,"%s",api[id]);
   Reader* reader=new(std::nothrow) Reader(id);
-  if(!reader)return false;
+  if(!reader){pendingReport.set("RAM leitor");return false;}
   esp_http_client_config_t options={};
   options.url=url;options.crt_bundle_attach=esp_crt_bundle_attach;
   options.timeout_ms=5500;options.disable_auto_redirect=true;
@@ -37,23 +45,35 @@ bool download(Source id,int year){
   options.user_agent="ArquedyMini/0.9.3";
   auto client=esp_http_client_init(&options);
   bool ok=false;
+  if(!client)pendingReport.set("Cliente HTTPS");
   if(client && !interrupted()){
     esp_http_client_set_header(client,"Accept-Encoding","identity");
-    if(esp_http_client_open(client,0)==ESP_OK){
-      esp_http_client_fetch_headers(client);
-      if(esp_http_client_get_status_code(client)==200){
+    esp_err_t opened=esp_http_client_open(client,0);
+    if(opened!=ESP_OK)pendingReport.set("Abrir HTTPS",int(opened));
+    if(opened==ESP_OK){
+      auto length=esp_http_client_fetch_headers(client);
+      int status=esp_http_client_get_status_code(client);
+      if(length<0)pendingReport.set("Cabecalho",int(length));
+      else pendingReport.set("HTTP",status);
+      if(status==200){
         char buf[512];
         Tick start=millis();
-        int size=0;
+        int size=0,lastRead=0;
         while(!interrupted() && size<700000 && millis()-start<15000 && !reader->broken && !reader->done()){
           int n=esp_http_client_read(client,buf,sizeof buf);
-          if(n<=0)break;
+          lastRead=n;if(n<=0)break;
           for(int i=0;i<n;i++)reader->push(buf[i]);
           size+=n;
           if(size%8192<512)delay(1);
         }
         ok=reader->finish();
-        if(ok)result=reader->out;
+        if(ok){result=reader->out;pendingReport.set("Dados OK",size);}
+        else if(reader->broken)pendingReport.set("Formato",size);
+        else if(lastRead<0)pendingReport.set("Erro leitura",lastRead);
+        else if(millis()-start>=15000)pendingReport.set("Tempo leitura",size);
+        else if(size>=700000)pendingReport.set("Limite bytes",size);
+        else if(!size)pendingReport.set("Corpo vazio");
+        else pendingReport.set("Dados invalidos",size);
       }
       esp_http_client_close(client);
     }
@@ -84,7 +104,7 @@ void tick(Tick n){
     return;
   }
   if(outcome && current>=0){
-    Cache& slot=cache[current];slot.failed=outcome<0;slot.attempt=n;
+    Cache& slot=cache[current];slot.report=pendingReport;slot.failed=outcome<0;slot.attempt=n;
     if(outcome>0){
       slot.valid=true;slot.data=result;slot.at=n;
       if(current==WEATHER)rainPending=result.rain && (!lastWarning || n-lastWarning>=3600000);
@@ -110,8 +130,14 @@ void tick(Tick n){
   manual=-1;
   if(ESP.getFreeHeap()<112000)freeFrame();
   pauseFetch=false;current=id;fetchBusy=true;
-  if(ESP.getFreeHeap()<67000 || ESP.getMaxAllocHeap()<18000 ||
-     xTaskCreate(worker,"arq_web",9216,(void*)(intptr_t)id,1,nullptr)!=pdPASS)completed=-1;
+  pendingReport.set("Iniciando");
+  unsigned heap=ESP.getFreeHeap();
+  if(heap<67000){pendingReport.set("RAM livre",int(heap));completed=-1;return;}
+  unsigned block=ESP.getMaxAllocHeap();
+  if(block<18000){pendingReport.set("Bloco RAM",int(block));completed=-1;return;}
+  if(xTaskCreate(worker,"arq_web",9216,(void*)(intptr_t)id,1,nullptr)!=pdPASS){
+    pendingReport.set("Criar tarefa");completed=-1;
+  }
 }
 int indexForPage(){
   return page==LOCAL_WEATHER?WEATHER:page==HEADLINES?NEWS:cursor>=3?RESULTS:NEXT;
@@ -160,7 +186,26 @@ void drawFeed(Tick n){
       scroll(card.title,42,n-lastInput);scroll(card.detail,61,n-lastInput);
       textLine(id==WEATHER?(slot.data.rain && n-slot.at<900000?"Risco de chuva":"Open-Meteo"):"ESPN / UTC-3",80,cyan);
     }
-  }else textLine(slot.valid?"Sem jogos":"Sem dados",52);
+  }else if(slot.valid)textLine("Sem jogos",52);
+  else{
+    const char *why=nullptr;
+    if(current==id)why="Consultando...";
+    else if(ap)why="Rede de config.";
+    else if(!onlineMode)why=netNap?"WiFi em repouso":"WiFi desligado";
+    else if(!wifi)why="Sem WiFi";
+    else if(!synced || time(nullptr)<1700000000)why="Sem hora valida";
+    else if(busyWeb(n))why="Painel / OTA";
+    else if(phone::protecting(n) || (phone::linked() && !phone::secure))why="Espera Bluetooth";
+    else if(fetchBusy)why="Outra consulta";
+    else if(!slot.failed || manual==id)why="Na fila";
+    textLine(why?why:slot.report.stage,43,gold);
+    if(!why){
+      snprintf(line,sizeof line,"Valor %d",slot.report.code);
+      textLine(line,58);
+    }
+    snprintf(line,sizeof line,"RAM %u / %u",unsigned(ESP.getFreeHeap()/1024),unsigned(ESP.getMaxAllocHeap()/1024));
+    textLine(line,75,cyan);
+  }
   snprintf(line,sizeof line,"%s%lum",slot.failed?"Falhou / ha ":"Ha ",(unsigned long)((n-slot.at)/60000));
   const char *status=(!onlineMode && !netNap)?"WiFi desligado":!wifi&&!netNap?"Sem WiFi":
     !synced?"Aguardando hora":current==id?"Atualizando...":manual==id?"Na fila":
