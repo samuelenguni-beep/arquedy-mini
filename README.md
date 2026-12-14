@@ -1,5 +1,7 @@
 # Arquedy Mini
 
+**ESP32-S3 de 2,8″ com touch** — [Instalação, gestos, áudio e brilho automático](TOUCH-S3.md). As instruções de botões físicos abaixo são do C3. No S3 use os controles laterais equivalentes.
+
 **Pet virtual de mesa para ESP32-C3 • Firmware 0.9.3 em testes**
 
 Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jogos e as ferramentas da rotina. O pet continua funcionando sem internet. Na rede local, o navegador do celular permite ajustar a personalidade, consultar o progresso e exportar um backup.

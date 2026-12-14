@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as tmp:
     source = source.replace("// PHONE_EVENTS", phone[phone.index("static std::atomic<bool> inMenu"):phone.index("inline bool protecting")])
     source = source.replace("// PHONE_ADVERTISE", phone[phone.index("inline bool announce()"):phone.index("static NimBLECharacteristic *media")])
     radio.write_text(source, encoding="utf-8")
-    for name in ("radio", "power", "check", "net", "feeds"):
+    for name in ("radio", "power", "check", "net", "feeds", "touch"):
         if shutil.which("cl"):
             cmd = ["cl", "/nologo", "/EHsc", "/std:c++17", "/I.", name + ".cpp"]
         else:
