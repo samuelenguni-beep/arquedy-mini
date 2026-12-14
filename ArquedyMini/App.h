@@ -25,6 +25,9 @@
 #include <errno.h>
 #include <esp_crt_bundle.h>
 #include "Bulletin.h"
+#ifdef ARQ_API_URL
+#include "Summary.h"
+#endif
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include "Panel.h"

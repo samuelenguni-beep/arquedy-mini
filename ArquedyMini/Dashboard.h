@@ -176,7 +176,7 @@ void weatherCard(Tick n){
   const char *sky=strstr(item.title," C  ");
   if(!sky){online::drawFeed(n);return;}
   sky+=4;
-  char b[36];snprintf(b,sizeof b,"%s 1/%d",ARQ_CITY,slot.data.count);
+  char b[36];snprintf(b,sizeof b,"%s 1/%d",online::city,slot.data.count);
   scroll(b,23,n-lastInput);
   if(!strcmp(sky,"Ceu limpo") && (hour>=18 || (hour>=0 && hour<6))){
     g.fillCircle(21,48,12,gold);g.fillCircle(26,44,11,navy);
