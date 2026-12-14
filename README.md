@@ -1,6 +1,6 @@
 # Arquedy Mini
 
-**Pet virtual de mesa para ESP32-C3 • Firmware 0.9.2 em testes**
+**Pet virtual de mesa para ESP32-C3 • Firmware 0.9.3 em testes**
 
 Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jogos e as ferramentas da rotina. O pet continua funcionando sem internet. Na rede local, o navegador do celular permite ajustar a personalidade, consultar o progresso e exportar um backup.
 
@@ -59,18 +59,42 @@ Para trocar a duração do foco ou do descanso, primeiro pause e zere a contagem
 
 ### Bluetooth e música
 
-1. Abra **Bluetooth**. Com o rádio desligado, toque **B** para o perfil de música do iPhone (`Arquedy9`, AMS) ou **A** para o controle de mídia (`Arq Som`, HID).
-2. No iPhone, abra **Ajustes → Bluetooth** e selecione o nome escolhido. Se o pet solicitar comparação, confira os códigos. **B** aceita e **A** recusa.
-3. Com o rádio ligado, na tela Bluetooth, A volta ao menu e B abre Música. Para trocar de perfil, reinicie o pet.
+**Teste recomendado para iPhone que encontra o pet, mas dá tempo esgotado**
+
+1. Ligue o pet segurando **B**. Quando aparecer **Teste sem WiFi**, solte B. Esse teste não apaga a rede e ignora a seleção automática.
+2. Na tela de perfis, pressione **B de novo por 1 segundo e solte antes de 3**. Procure **Arq Avisos** em **Ajustes → Bluetooth** no iPhone. O iOS pode reapresentar o nome salvo para o mesmo rádio.
+3. Se o pet pedir comparação, confira os dois números. B aceita e A recusa. Se pedir digitação, use o número mostrado no pet. Ao retomar um vínculo válido, o código pode não aparecer.
+4. Depois de conectar, reinicie sem segurar botões para testar o Wi-Fi junto com o Bluetooth. Em caso de falha, anote todas as linhas do diagnóstico, sem compartilhar PINs. Compare também com B curto na seleção de perfis.
+
+| Na seleção de perfis | Nome anunciado | Uso |
+|---|---|---|
+| B curto | Arquedy9 | Controle de música e informações da faixa via AMS |
+| B por 1 s | Arq Avisos | Teste ANCS com pedido de segurança ao conectar e tentativa de usar AMS |
+| A curto | Arq Som | Teclas de mídia HID, sem dados da faixa |
+
+No uso normal, abra **Bluetooth** no menu. Quando já estiver anunciando, A volta ao menu e B abre Música. **Sem conexão, B por 1 s retorna à seleção de perfis.** Para trocar com o telefone conectado, use o teste ao ligar. Os perfis compartilham o mesmo rádio. A opção de avisos do iPhone continua desligada por padrão. Ative-a em **Painel → Pet** para testar a assinatura de notificações e autorize no iPhone se solicitado.
+
+**Reconexão** — o firmware prepara o BLE antes do Wi-Fi. Se houver vínculos, anuncia o último perfil autenticado. Vínculos de versões antigas usam AMS quando ainda não há perfil salvo. O iPhone decide se reconecta. O Wi-Fi espera 8 s quando não há conexão ou aguarda a autenticação e pelo menos 6 s de conexão. Sem vínculos, escolha o perfil no menu. As consultas HTTPS têm uma pausa durante o pareamento e na tela Bluetooth. Uma operação de rede em andamento pode levar alguns segundos para sair. No modo Portátil, o BLE desliga após 3 minutos sem conexão fora da tela Bluetooth.
+
+**Apagar vínculos** — na tela de diagnóstico Bluetooth, B por 3 s abre uma confirmação. B curto apaga todos os pares do pet e A cancela. Esse procedimento é opcional. Não apaga o progresso nem a rede Wi-Fi.
 
 | Tela | A curto | B curto | B por 1 s |
 |---|---|---|---|
 | Música / iOS | Próxima faixa | Reproduz ou pausa | Faixa anterior |
 | Volume | Diminui | Aumenta | — |
 
-**Apagar vínculos** — na tela Bluetooth com o rádio ligado, segure B por 3 s e solte. Toque B para apagar **todos** os pares salvos ou A para cancelar.
+### Como ler o diagnóstico Bluetooth
 
-**Teste sem Wi-Fi** — mantenha B pressionado **ao ligar a placa** e solte quando a seleção de perfil aparecer. Segurar B por 3 s com o rosto já visível abre Energia.
+| Indicador | Significado |
+|---|---|
+| N / E / U | Conexões entregues ao aplicativo, etapa atual e etapa antes da última desconexão |
+| G / F | Eventos de conexão GAP observados e último erro de conexão diferente de zero. G−1 indica que não foi possível registrar o monitor |
+| C | Status da última mudança de criptografia. −1 significa que não foi observada e 0 indica sucesso nesse evento |
+| S / D | Retorno da solicitação de segurança e motivo de desconexão ou erro interno. S0 sozinho não confirma pareamento |
+| A / R / X | Anúncio ativo (1 ou 0), partidas de anúncio feitas pelo firmware e último motivo de término informado pelo rádio |
+| T | 1 indica que o pet conseguiu assinar os avisos ANCS. T0 é esperado quando os avisos estão desativados |
+
+**N0 G0 A1** significa que o pet está anunciando sem ter observado um evento de conexão. Não prova que o iPhone não tentou. **N0 G1 F62**, por exemplo, mostra um evento de falha antes de o aplicativo receber a conexão. F pode permanecer com um erro anterior depois de uma nova tentativa. E6 indica autenticação, E7 busca de música, E8 música pronta e E10 controle HID pronto. Os indicadores são reiniciados na abertura de um novo perfil.
 
 ### Wi-Fi e consultas
 
@@ -169,10 +193,10 @@ A iluminação do modelo de referência está ligada diretamente à alimentaçã
 
 ## Se o iPhone encontrar o pet, mas não conectar
 
-Ligue o dispositivo segurando **B** para abrir o teste sem Wi-Fi. Solte o botão e escolha **B** para `Arquedy9` ou **A** para `Arq Som`. Reinicie para trocar de perfil. O indicador `N0 E1` significa que o firmware anunciou o dispositivo, mas não registrou uma conexão. A causa ainda não foi confirmada.
+Siga o [teste com o perfil ANCS](#bluetooth-e-música) e confira [os códigos de diagnóstico](#como-ler-o-diagnóstico-bluetooth). Se o pareamento funcionar, volte ao modo normal e verifique a reconexão com Wi-Fi.
 
 O programa [TesteRadio](TesteRadio/TesteRadio.ino) permite testar uma segunda implementação BLE sem o pet e sem Wi-Fi. **Gravá-lo substitui temporariamente o firmware principal.** Consulte o [roteiro de teste e retorno](LEIA-ME.md) antes de usar.
 
 ## Relatar um problema
 
-Abra uma [issue](https://github.com/samuelenguni-beep/arquedy-mini/issues) com o modelo da placa, versão do firmware, versão do pacote ESP32 e o procedimento que reproduz o erro. Para BLE, inclua o perfil, a versão do iOS e os indicadores N, E, U, S e D. Remova senhas, PINs e dados pessoais dos registros e das imagens.
+Abra uma [issue](https://github.com/samuelenguni-beep/arquedy-mini/issues) com o modelo da placa, versão do firmware, versão do pacote ESP32 e o procedimento que reproduz o erro. Para BLE, inclua o perfil, a versão do iOS e os indicadores de todas as linhas do diagnóstico. Remova senhas, PINs e dados pessoais dos registros e das imagens.

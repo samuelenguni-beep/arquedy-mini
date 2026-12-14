@@ -38,6 +38,12 @@ int sessionSets=0,cycle=0;
 bool closeBy=false;
 unsigned lastCelebrate=0;
 bool radioOnly=false;
+#if ARQ_BLE
+bool wifiPending=false,prepared=false;
+Tick radioBoot=0;
+int remembered=0;
+radio::Profile queued=radio::OFF;
+#endif
 bool moreDirty=false,moreError=false;
 Tick gameTick=0,breakLimit=300000;
 bool gotPrize=false;
@@ -234,18 +240,21 @@ void action(Event e,Tick n){
       extra.style=cursor;moreDirty=dirty=true;commit(n);page=FACE;
     }
   }else if(page==PAIR){
+#if ARQ_BLE
     if(!phone::enabled){
-      if(e==A || e==B){
-#if ARQ_WEB
-        if(fetchBusy){notice("Aguarde a consulta",DRY,n);return;}
-#endif
-        freeFrame();phone::begin(e==A);
+      if(e==A || e==B || e==HOLD){
+        queued=e==A?radio::KEYS:e==HOLD?radio::ALERTS:radio::MEDIA;
       }
       return;
     }
     if(e==RESET)clearing=true;
-    else if(e==A)page=MENU;
+    else if(e==HOLD && !phone::linked()){
+      phone::reselect=true;
+    }else if(e==A)page=MENU;
     else if(e==B)page=PLAYER;
+#else
+    page=MENU;
+#endif
   }else if(page==COUNTDOWN){
     auto &w=assist.timer;
     if(e==A && !w.running && !w.total){
@@ -498,18 +507,26 @@ void draw(Tick n){
           textLine(phone::name(),68,cyan);textLine("A 1s voltar",102,muted);
         }break;
       case PAIR:
+#if ARQ_BLE
         if(!phone::enabled){
-          textLine(radioOnly?"Teste sem WiFi":"Escolha o modo",32);
-          textLine("B iPhone / AMS",52,cyan);textLine("A Controle HID",68,gold);
-          textLine(phone::stage==12?"Falha ao iniciar":"A 1s voltar",102,muted);
+          textLine(radioOnly?"Teste sem WiFi":"Escolha o modo",27);
+          textLine("B iPhone / AMS",44,cyan);textLine("A Controle HID",59);
+          textLine("B 1s ANCS + AMS",74,gold);
+          textLine(queued!=radio::OFF?"Aguarde rede":phone::stage==12?"Erro ao iniciar":"A 1s voltar",94,muted);
         }else{
-          textLine(phone::name(),24,cyan);
-          textLine(phone::progress(),39);
-          snprintf(b,sizeof b,"N%d E%d U%d",int(phone::attempts),int(phone::stage),int(phone::lastStage));textLine(b,54,gold);
-          snprintf(b,sizeof b,"S%d D%d",int(phone::securityCode),phone::statusCode());textLine(b,67,gold);
-          textLine("A Menu   B Musica",87);
-          textLine("B 3s Limpar pares",103,muted);
-        }break;
+          textLine(phone::name(),21,cyan);
+          textLine(phone::reselect?"Trocando...":phone::progress(),33);
+          snprintf(b,sizeof b,"N%d E%d U%d",int(phone::attempts),int(phone::stage),int(phone::lastStage));textLine(b,46,gold);
+          snprintf(b,sizeof b,"G%d F%d C%d",phone::monitor?int(phone::gapCount):-1,int(phone::gapError),int(phone::encStatus));textLine(b,58,gold);
+          snprintf(b,sizeof b,"S%d D%d",int(phone::securityCode),phone::statusCode());textLine(b,70,gold);
+          snprintf(b,sizeof b,"A%d R%d X%d T%d",int(phone::advertising),int(phone::advRestarts),int(phone::advError),int(phone::ancsReady));textLine(b,82,cyan);
+          textLine(phone::linked()?"A Menu  B Musica":"A Menu  B 1s Perfis",95);
+          textLine("B 3s Limpar pares",110,muted);
+        }
+#else
+        textLine("Sem BLE",55);
+#endif
+        break;
       case COUNTDOWN:
         textLine("A +1m   B 1s +10m",28,muted);
         timerText(assist.timerLimit()-assist.timer.total);
@@ -620,7 +637,23 @@ inline void appBegin(){
   if(radioOnly){
     onlineMode=false;WiFi.mode(WIFI_OFF);page=PAIR;
     while(!digitalRead(KEY_B) && millis()<3500)delay(10);
-  }else networkBegin();
+  }else{
+#if ARQ_BLE
+    // Keep advertising opt-in on new units. Reopen the saved service for bonded phones.
+    phone::wantsNotices=extra.notify!=0;
+    prepared=phone::prepare();
+    if(prepared){
+      remembered=nv?memory.getUChar("bleMode",0):0;
+      auto mode=radio::saved(remembered,NimBLEDevice::getNumBonds());
+      if(mode!=radio::OFF){phone::begin(mode);prepared=false;}
+    }
+    radioBoot=millis();
+    wifiPending=phone::enabled;
+    if(wifiPending)onlineMode=false;
+    else
+#endif
+    networkBegin();
+  }
 #endif
   seed^=micros();lastMinute=saveAt=millis();resumeAll(lastMinute);
 }
@@ -630,6 +663,14 @@ inline void appTick(){
   if(!g.getBuffer()){delay(100);return;}
   Tick n=millis();
 #if ARQ_WEB
+#if ARQ_BLE
+  if(wifiPending){
+    if(onlineMode || radioOnly)wifiPending=false;
+    else if((page==PORTAL && !phone::linked()) || radio::wifiDue(n-radioBoot,phone::linked(),phone::secure,n-phone::connectedAt)){
+      wifiPending=false;networkBegin();
+    }
+  }
+#endif
   networkTick(n);n=millis();online::tick(n);
 #endif
   if(page==GAMES && (assist.pending || phone::pin>=0))game.pause(n-gameTick);
@@ -703,6 +744,25 @@ inline void appTick(){
   uint8_t unlock=(extra.wins>=1)|((extra.wins>=25)<<1)|((extra.history[0].focusMin>=extra.goal)<<2)|((extra.unlocked==15)<<3);
   if(unlock&~extra.badges){extra.badges|=unlock;life.coins+=2;dirty=moreDirty=true;}
   action(keys.read(!digitalRead(KEY_A),!digitalRead(KEY_B),n),n);
+#if ARQ_BLE
+  phone::inMenu=page==PAIR;
+  if(page!=PAIR)queued=radio::OFF;
+  if(prepared && !phone::enabled && page!=PAIR && n-radioBoot>=180000){
+    if(NimBLEDevice::deinit(true))prepared=false;
+  }
+  if(queued!=radio::OFF && !phone::enabled
+#if ARQ_WEB
+     && !fetchBusy && !busyWeb(n)
+#endif
+  ){
+    freeFrame();prepared=false;
+    phone::begin(queued);queued=radio::OFF;
+  }
+  if(nv && phone::secure && remembered!=int(phone::profile)){
+    if(memory.putUChar("bleMode",phone::profile)!=1)notice("Perfil nao salvo",DRY,n);
+    remembered=phone::profile;
+  }
+#endif
   bool connected=phone::secure;
   if(wasConnected!=connected){
     wasConnected=connected;
