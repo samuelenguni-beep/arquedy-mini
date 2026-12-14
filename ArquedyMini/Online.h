@@ -84,6 +84,7 @@ struct OpenError {
       r.set("RAM no HTTPS",detail);
     else if(cause==ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT || mbed==MBEDTLS_ERR_SSL_TIMEOUT ||
             socketError==ETIMEDOUT)r.set("Tempo esgotado",detail);
+    else if(mbed==MBEDTLS_ERR_X509_FATAL_ERROR)r.set("Erro X509",detail);
     else if(tls)r.set("Negociacao TLS",tls);
     else if(socketError>0)r.set("Socket TCP",socketError);
     else if(cause==ESP_ERR_ESP_TLS_FAILED_CONNECT_TO_HOST)r.set("Conexao TCP",cause);
@@ -103,6 +104,11 @@ esp_err_t captureDisconnect(esp_http_client_event_t *event){
 #endif
 bool download(Source id,int year){
 #ifdef ARQ_API_URL
+#ifndef ARQ_API_TOKEN
+  pendingReport.set("Falta token API");return false;
+#else
+  if(!*ARQ_API_TOKEN){pendingReport.set("Falta token API");return false;}
+#endif
   const char *url=ARQ_API_URL;
   if(strncmp(url,"https://",8)){pendingReport.set("API exige HTTPS");return false;}
 #else
@@ -147,6 +153,9 @@ bool download(Source id,int year){
       if(length<0)pendingReport.set("Cabecalho",int(length));
       else pendingReport.set("HTTP",status);
 #ifdef ARQ_API_URL
+      if(status==401)pendingReport.set("Token recusado",status);
+      else if(status==403)pendingReport.set("Acesso negado",status);
+      else if(status==503)pendingReport.set("API sem dados",status);
       // Gunicorn sends Content-Length. Also support chunked proxies.
       if(status==200 && !interrupted()){
         if(length>summary::limit)pendingReport.set("Limite API",int(length));

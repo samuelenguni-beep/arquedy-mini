@@ -438,7 +438,17 @@ void draw(Tick n){
        page!=TROPHIES && !(page==STATUS && cursor==0)){
       bool portraitPage=page==SHOW || page==STYLES || page==COLORS || page==SIZE_PICK;
       if(!portraitPage)g.fillRoundRect(3,3,122,17,5,cardBlue);
-      textLine(items[page],portraitPage?4:8,cyan);
+      const char *title=items[page];
+#if ARQ_WEB
+      if(page==LOCAL_WEATHER){
+#ifdef ARQ_API_URL
+        title="Clima / API";
+#else
+        title="Clima / direto";
+#endif
+      }
+#endif
+      textLine(title,portraitPage?4:8,cyan);
     }
     switch(page){
       case PORTAL:panelDraw(n);break;

@@ -63,6 +63,22 @@ Adicione apenas as duas linhas abaixo ao seu `ArquedyMini/Private.h` local, pres
 
 Grave o firmware da mesma branch, aguarde a sincronização da hora e teste Clima, Futebol e Notícias. O botão B consulta o cache da VPS. O ESP consulta automaticamente a cada 15 minutos quando disponível e tenta de novo após 5 minutos em caso de falha. O código mantém a validação TLS. Se aparecer “Negociacao TLS”, anote o valor e a RAM pré-TLS. A resposta menor só ajuda depois de estabelecer HTTPS. Para voltar às consultas diretas, retire as duas linhas e recompile.
 
+## Diagnóstico
+
+O título **Clima / API** confirma que o firmware foi compilado com a URL da VPS. O título aparece mesmo sem uma resposta válida. A tela inicial mantém os traços enquanto o clima estiver indisponível ou vencido. O botão B em Clima solicita o resumo completo.
+
+| Mensagem | O que conferir |
+|---|---|
+| Falta token API | Defina ARQ_API_TOKEN no Private.h local e grave novamente. |
+| Token recusado, 401 | Confira a chave usada pelo serviço e a da placa. Cole apenas o valor, sem o prefixo Bearer. |
+| Acesso negado, 403 | Confira as regras do proxy para o endereço da API. |
+| API sem dados, 503 | Confira /health e aguarde as consultas iniciais. |
+| Fonte ausente | Consulte /health para identificar a fonte afetada. |
+| Erro X509, 12288 | A validação do certificado falhou antes de receber HTTP. Confira hora, domínio, cadeia de certificados e versão do núcleo ESP32. |
+| Formato API | Confira se a URL termina em /v1/resumo e devolve JSON v1. A rota /health serve apenas para diagnóstico. |
+
+Não inclua tokens em prints, logs ou commits. Uma resposta saudável em /health ainda exige verificar a consulta autenticada e o HTTPS na placa.
+
 ## Contrato e validade
 
 `GET /v1/resumo` retorna JSON v1 com até 3072 bytes. A cidade e as coordenadas são definidas na VPS. O padrão é Monte Mor, SP, com coordenadas aproximadas. Cada fonte contém `cards` com pares de título e detalhe em ASCII, `age` em segundos desde a última consulta bem-sucedida e `stale` para sinalizar falha ou atraso. A idade mede a consulta, não a publicação original. O clima inclui `rain`. As partidas são do São Paulo FC e os horários usam UTC−3.

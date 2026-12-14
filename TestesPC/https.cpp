@@ -11,6 +11,7 @@ constexpr int MBEDTLS_ERR_X509_CERT_VERIFY_FAILED=-0x2700;
 constexpr int MBEDTLS_ERR_SSL_ALLOC_FAILED=-0x7F00;
 constexpr int MBEDTLS_ERR_X509_ALLOC_FAILED=-0x2880;
 constexpr int MBEDTLS_ERR_SSL_TIMEOUT=-0x6800;
+constexpr int MBEDTLS_ERR_X509_FATAL_ERROR=-0x3000;
 // ONLINE_REPORT
 // ONLINE_ERROR
 int main(){
@@ -27,6 +28,7 @@ int main(){
   check({0,0,0,ETIMEDOUT},"Tempo esgotado",ETIMEDOUT);
   check({0,0,8},"Certificado TLS",8);
   for(int sign=-1;sign<=1;sign+=2){
+    check({0,sign*0x3000},"Erro X509",sign*0x3000);
     check({0,sign*0x2700},"Certificado TLS",sign*0x2700);
     check({0,sign*0x7F00},"RAM no HTTPS",sign*0x7F00);
     check({0,sign*0x2880},"RAM no HTTPS",sign*0x2880);
