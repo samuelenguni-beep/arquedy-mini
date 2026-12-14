@@ -1,0 +1,28 @@
+name: Arquedy Mini ESP32-S3
+on:
+  push:
+    branches: [esp32s3-touch-28]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Instalar dependencias
+        run: |
+          url=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls "$url"
+          arduino-cli core install esp32:esp32@3.3.10 --additional-urls "$url"
+          arduino-cli lib install "NimBLE-Arduino@2.6.0" "Adafruit GFX Library" "Adafruit ILI9341" "Adafruit FT6206 Library"
+      - name: Compilar para ESP32-S3
+        run: arduino-cli compile --fqbn esp32:esp32:esp32s3:PartitionScheme=huge_app,USBMode=hwcdc --output-dir build ArquedyMini
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArquedyMini-S3
+          path: build/*.bin

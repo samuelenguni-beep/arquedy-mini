@@ -8,8 +8,13 @@
 #define ARQ_BLE 1
 #define ARQ_LED 1
 #define ARQ_WEB 1
+#if defined(CONFIG_IDF_TARGET_ESP32S3) || defined(ARQ_TEST_TOUCH)
+#define ARQ_TOUCH 1
+#else
+#define ARQ_TOUCH 0
 constexpr int CS_PIN=2, DC_PIN=0, RST_PIN=5, MOSI_PIN=4, CLK_PIN=3;
 constexpr int KEY_A=8, KEY_B=10;
+#endif
 constexpr int UTC_OFFSET=-3*3600;
 
 

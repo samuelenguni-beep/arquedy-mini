@@ -3,7 +3,12 @@
 #include <WiFi.h>
 #include <Preferences.h>
 #include <Adafruit_GFX.h>
+#include "Config.h"
+#if ARQ_TOUCH
+#include "BoardS3.h"
+#else
 #include <Adafruit_ST7735.h>
+#endif
 #include <SPI.h>
 #include <time.h>
 #include "Phone.h"
@@ -27,7 +32,9 @@
 #include "Assistant.h"
 namespace ui {
 using namespace arq;
+#if !ARQ_TOUCH
 Adafruit_ST7735 lcd(CS_PIN,DC_PIN,RST_PIN);
+#endif
 GFXcanvas16 g(128,128);
 Preferences memory;
 Save state;
@@ -92,6 +99,9 @@ Tick saveAt=0,lastMinute=0,lastInput=0,lastFrame=0,noticed=0,duration=0,clockAt=
 Mood reaction=DRY;
 const char *message="";
 constexpr uint16_t white=0xffff, muted=0x94b2, cyan=0x07ff, pink=0xfab6, gold=0xff03;
+#if ARQ_TOUCH
+#include "ControlsS3.h"
+#endif
 void notice(const char *s,Mood mood,Tick n,Tick length=2600){
   noticed=n;duration=length;message=s;reaction=mood;
 }
@@ -131,7 +141,9 @@ void commit(Tick n){
 }
 void bell(const char *s,Tick n){
   notice(s,HAPPY,n,5500);
-#if ARQ_LED
+#if ARQ_TOUCH
+  sound::play(sound::RING);
+#elif ARQ_LED
   digitalWrite(11,HIGH);ledAt=n;
 #endif
 }
@@ -215,6 +227,12 @@ void action(Event e,Tick n){
 #endif
   }else if(page==PORTAL){panelAction(e,n);
   }else if(page==ENERGY){
+#if ARQ_TOUCH
+    if(e==HOLD){
+      finger.automatic=!finger.automatic;
+      if(!nv || !memory.putBool("autoDim",finger.automatic))notice("Erro ao salvar",SAD,n);
+    }
+#endif
     if(e==A){page=HIBERNATE;cursor=0;}
     if(e==B){
       extra.portable=!extra.portable;moreDirty=true;commit(n);
@@ -377,6 +395,9 @@ void icons(){
   }
 }
 void eyes(Mood m,Tick n){
+#if ARQ_TOUCH
+  faceColor=tint(m,pet.palette);
+#endif
   portrait.paint(g,m,n,n-acting.began,life,pet.palette,seed,1+pet.xp/100);
 }
 const char* const expressions[]={"Ironico","Carinhoso","Brincalhao","Com sono","Feliz","Irritado","Focado","Musical","Curioso","Dormindo","Triste","Entediado","Rindo","Piscadinha","Espirro","Mosca","Borboleta","Confuso","Surpreso","Bocejo","Apaixonado","Orgulhoso","Timido","Suando","Bravo","Pensando","Sonhando","Estrelinhas"};
@@ -431,7 +452,11 @@ void draw(Tick n){
       if(!j)g.fillRoundRect(4,50,120,24,6,0x09c8);
       textLine(items[k],58+j*27,j?muted:white);
     }
+    #if ARQ_TOUCH
+    textLine("Deslize ou toque",109,cyan);
+#else
     textLine("A prox.   B abrir",109,cyan);
+#endif
   }else{
     if(page!=STORE && page!=GAMES)textLine(items[page],9,cyan);
     switch(page){
@@ -446,7 +471,13 @@ void draw(Tick n){
       case ENERGY:
         textLine(extra.portable?"Portatil":"Mesa",30,white,2);
         textLine("B Trocar modo",61,cyan);
-        textLine("A Hibernar",78);textLine("A 1s Voltar",94,muted);break;
+        textLine("A Hibernar",78);
+#if ARQ_TOUCH
+        textLine(finger.automatic?"B 1s: Tela auto ON":"B 1s: Tela auto OFF",94,muted);
+#else
+        textLine("A 1s Voltar",94,muted);
+#endif
+        break;
       case HIBERNATE:
         snprintf(b,sizeof b,"%u min",naps[cursor]);textLine(b,28,white,2);
         textLine("A Mudar tempo",51);textLine("B Ir a Desligar",65);
@@ -470,7 +501,13 @@ void draw(Tick n){
 #endif
         snprintf(b,sizeof b,"BLE %d dBm",int(phone::signalDb));textLine(phone::secure?b:"BLE offline",65);
         textLine(saveFailed||moreError||configError?"Erro NVS":"NVS OK",81,gold);
-        textLine(extra.portable?"Portatil":"Mesa",100,cyan);break;
+        #if ARQ_TOUCH
+        snprintf(b,sizeof b,"Mic %d%%",sound::level.load());
+        textLine(sound::worker?b:"Falha ES8311/I2S",100,cyan);
+#else
+        textLine(extra.portable?"Portatil":"Mesa",100,cyan);
+#endif
+        break;
       case CLOCK:
         textLine(dateText,29,muted);
         if(hour<0)textLine("Sem hora NTP",52);
@@ -623,20 +660,32 @@ void draw(Tick n){
 }
 inline void appBegin(){
   using namespace ui;
+#if ARQ_TOUCH
+  boardBegin();
+#else
   pinMode(KEY_A,INPUT_PULLUP);pinMode(KEY_B,INPUT_PULLUP);
 #if ARQ_LED
   pinMode(11,OUTPUT);digitalWrite(11,LOW);
 #endif
   SPI.begin(CLK_PIN,-1,MOSI_PIN,CS_PIN);
   lcd.initR(INITR_144GREENTAB);lcd.setRotation(0);lcd.fillScreen(0);
+#endif
   if(!g.getBuffer()){lcd.print("Sem RAM");return;}
   g.setTextWrap(false);load();
 #if ARQ_WEB
   setenv("TZ","BRT3",1);tzset();setupPortal();
+#if ARQ_TOUCH
+  int bx=0,by=0;
+  radioOnly=point(bx,by) && bx>=240 && by>=60 && by<120;
+  finger.ignore=radioOnly;
+#else
   radioOnly=!digitalRead(KEY_B);
+#endif
   if(radioOnly){
     onlineMode=false;WiFi.mode(WIFI_OFF);page=PAIR;
+#if !ARQ_TOUCH
     while(!digitalRead(KEY_B) && millis()<3500)delay(10);
+#endif
   }else{
 #if ARQ_BLE
     // Keep advertising opt-in on new units. Reopen the saved service for bonded phones.
@@ -656,6 +705,11 @@ inline void appBegin(){
   }
 #endif
   seed^=micros();lastMinute=saveAt=millis();resumeAll(lastMinute);
+#if ARQ_TOUCH
+  finger.last=lastMinute;
+  finger.automatic=!nv || memory.getBool("autoDim",true);
+  faceColor=tint(DRY,pet.palette);
+#endif
 }
 inline void appTick(){
   using namespace ui;
@@ -686,7 +740,7 @@ inline void appTick(){
     life.study(pet);dirty=true;bell("Foco feito! +25 XP",n);
   }
   if(rest.finished(assist.restLimit()))bell("Bora, sem moleza!",n);
-#if ARQ_LED
+#if ARQ_LED && !ARQ_TOUCH
   if(assist.pending)digitalWrite(11,(n/500)%2?HIGH:LOW);
   else if(n-ledAt>900)digitalWrite(11,LOW);
 #endif
@@ -743,7 +797,19 @@ inline void appTick(){
   if(bonus){life.coins+=bonus;moreDirty=dirty=true;notice("Bonus semanal!",STAR,n);}
   uint8_t unlock=(extra.wins>=1)|((extra.wins>=25)<<1)|((extra.history[0].focusMin>=extra.goal)<<2)|((extra.unlocked==15)<<3);
   if(unlock&~extra.badges){extra.badges|=unlock;life.coins+=2;dirty=moreDirty=true;}
+#if ARQ_TOUCH
+  static int ringing=-1;
+  int alert=assist.first();
+  Event event=readFinger(n);
+  if(alert>=0 && alert!=ringing)sound::play(sound::RING);
+  else if(event!=NONE && event!=RESET)
+    sound::play(page==FACE && event==B && sceneId()==FACE?sound::PAT:sound::CLICK);
+  ringing=alert;
+  action(event,n);
+  sound::meter=page==DIAG && finger.light && sceneId()==DIAG;
+#else
   action(keys.read(!digitalRead(KEY_A),!digitalRead(KEY_B),n),n);
+#endif
 #if ARQ_BLE
   phone::inMenu=page==PAIR;
   if(page!=PAIR)queued=radio::OFF;
@@ -778,6 +844,9 @@ inline void appTick(){
   if(ending){finishPower(n);return;}
   if(clearing && n-lastInput>12000)clearing=false;
   if(page==MENU && n-lastInput>=18000)page=FACE;
+#if ARQ_TOUCH
+  if(!finger.light){delay(5);return;}
+#endif
   if(n-lastFrame>=((page==FACE && !assist.pending && phone::pin<0)?(life.sleeping(hour)?200u:extra.portable?100u:50u):40u)){lastFrame=n;draw(n);}
   conserve(n);
   delay(1);

@@ -56,6 +56,21 @@ uint16_t *previous=nullptr;
 void freeFrame(){free(previous);previous=nullptr;}
 void present(){
   auto *pixels=g.getBuffer();
+#if ARQ_TOUCH
+  controls();
+#if ARQ_LED
+  rgb(faceColor);
+#endif
+  if(!previous && ESP.getFreeHeap()>84000
+#if ARQ_WEB
+     && !fetchBusy
+#endif
+  ){
+    previous=(uint16_t*)malloc(32768);
+    largeFrame(pixels,nullptr);
+    if(previous)memcpy(previous,pixels,32768);
+  }else largeFrame(pixels,previous);
+#else
   if(!previous){
     lcd.drawRGBBitmap(0,0,pixels,128,128);
 #if defined(ARDUINO_ARCH_ESP32)
@@ -77,6 +92,7 @@ void present(){
       lcd.drawRGBBitmap(first%128,y,pixels+first,i-first,1);
     }
   }
+#endif
 }
 bool blocked(Tick n){
 #if ARQ_WEB
@@ -86,15 +102,25 @@ bool blocked(Tick n){
 }
 void powerMessage(const char *top,const char *bottom){
   g.fillScreen(0);textLine(top,40,cyan,2);textLine(bottom,78);
+#if ARQ_TOUCH
+  lcd.fillRect(240,0,80,240,0);largeFrame(g.getBuffer(),nullptr);
+#else
   lcd.drawRGBBitmap(0,0,g.getBuffer(),128,128);
+#endif
 }
 void finishPower(Tick n){
   ending=false;
   if(blocked(n)){notice("Aguarde",DRY,n);return;}
   freeFrame();powerMessage("Salvando","Mantenha ligado");
-  if(!saveAll(n)){notice("ERRO! Nao desligue",SAD,millis(),9000);return;}
+  if(!saveAll(n)){
+#if ARQ_TOUCH
+    controls(true);
+#endif
+    notice("ERRO! Nao desligue",SAD,millis(),9000);return;}
   parked=true;
-#if ARQ_LED
+#if ARQ_TOUCH
+  rgb(0);digitalWrite(sound::amp,HIGH);
+#elif ARQ_LED
   digitalWrite(11,LOW);
 #endif
 #if ARQ_WEB
@@ -107,7 +133,11 @@ void finishPower(Tick n){
 #if defined(ARDUINO_ARCH_ESP32)
   if(page==HIBERNATE && esp_sleep_enable_timer_wakeup(naps[cursor]*60000000ULL)==ESP_OK){
     powerMessage("Salvo","Hibernando");delay(800);
+#if ARQ_TOUCH
+    light(0);lcd.sendCommand(ILI9341_DISPOFF);lcd.sendCommand(ILI9341_SLPIN);delay(130);
+#else
     lcd.enableDisplay(false);lcd.enableSleep(true);delay(130);
+#endif
     esp_deep_sleep_start();
   }
 #endif
@@ -118,7 +148,7 @@ void conserve(Tick n){
   phone::eco=extra.portable;
   if(phone::enabled && previous && ESP.getFreeHeap()<36000)freeFrame();
 #endif
-#if defined(ARDUINO_ARCH_ESP32)
+#if defined(ARDUINO_ARCH_ESP32) && !ARQ_TOUCH
   static const uint32_t normal=getCpuFrequencyMhz();
   bool idle=extra.portable && page==FACE && n-lastInput>=15000 &&
     !keys.a.raw && !keys.b.raw && !keys.a.down && !keys.b.down && !blocked(n) &&
