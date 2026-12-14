@@ -18,6 +18,11 @@
 #if ARQ_WEB
 #include <WebServer.h>
 #include <esp_http_client.h>
+#include <esp_tls.h>
+#include <esp_idf_version.h>
+#include <mbedtls/ssl.h>
+#include <mbedtls/x509.h>
+#include <errno.h>
 #include <esp_crt_bundle.h>
 #include "Bulletin.h"
 #include <Update.h>

@@ -7,6 +7,7 @@ using namespace feeds;
 struct Report {
   const char *stage="Aguardando";
   int code=0;
+  uint16_t freeK=0,blockK=0;
   void set(const char *s,int v=0){stage=s;code=v;}
 };
 Report pendingReport;
@@ -32,15 +33,53 @@ const char *const api[]={
   "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/2026/schedule?lang=pt&region=br",
   "https://g1.globo.com/rss/g1/"
 };
+// Keep the transport detail before client cleanup discards the TLS context.
+struct OpenError {
+  esp_err_t cause=ESP_OK;
+  int tls=0,flags=0,socketError=0;
+  void describe(Report &r,esp_err_t opened)const{
+    if(opened!=ESP_ERR_HTTP_CONNECT){r.set("Abrir HTTPS",opened);return;}
+    // ESP-TLS may report the magnitude of a negative mbedTLS error.
+    const int mbed=tls>0?-tls:tls;
+    int detail=tls?tls:(socketError>0?socketError:cause);
+    if(cause==ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME)r.set("Falha DNS",cause);
+    else if(flags || mbed==MBEDTLS_ERR_X509_CERT_VERIFY_FAILED)
+      r.set("Certificado TLS",flags?flags:tls);
+    else if(cause==ESP_ERR_NO_MEM || mbed==MBEDTLS_ERR_SSL_ALLOC_FAILED ||
+            mbed==MBEDTLS_ERR_X509_ALLOC_FAILED || socketError==ENOMEM)
+      r.set("RAM no HTTPS",detail);
+    else if(cause==ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT || mbed==MBEDTLS_ERR_SSL_TIMEOUT ||
+            socketError==ETIMEDOUT)r.set("Tempo esgotado",detail);
+    else if(tls)r.set("Negociacao TLS",tls);
+    else if(socketError>0)r.set("Socket TCP",socketError);
+    else if(cause==ESP_ERR_ESP_TLS_FAILED_CONNECT_TO_HOST)r.set("Conexao TCP",cause);
+    else if(cause>0)r.set("Transporte TLS",cause);
+    else r.set("Abrir HTTPS",opened);
+  }
+};
+#if ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(5,5,0)
+esp_err_t captureDisconnect(esp_http_client_event_t *event){
+  if(event->event_id==HTTP_EVENT_DISCONNECTED && event->data && event->user_data){
+    auto *e=static_cast<OpenError*>(event->user_data);
+    if(!e->cause && !e->tls && !e->flags)
+      e->cause=esp_tls_get_and_clear_last_error(static_cast<esp_tls_error_handle_t>(event->data),&e->tls,&e->flags);
+  }
+  return ESP_OK;
+}
+#endif
 bool download(Source id,int year){
   char url[320];
   if(id==RESULTS)snprintf(url,sizeof url,"%s&season=%d",api[id],year);
   else snprintf(url,sizeof url,"%s",api[id]);
-  Reader* reader=new(std::nothrow) Reader(id);
-  if(!reader){pendingReport.set("RAM leitor");return false;}
+  Reader *reader=nullptr;
+  OpenError err;
+  esp_err_t opened=ESP_OK;
   esp_http_client_config_t options={};
   options.url=url;options.crt_bundle_attach=esp_crt_bundle_attach;
-  options.timeout_ms=5500;options.disable_auto_redirect=true;
+#if ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(5,5,0)
+  options.event_handler=captureDisconnect;options.user_data=&err;
+#endif
+  options.timeout_ms=12000;options.disable_auto_redirect=true;
   options.buffer_size=1536;options.buffer_size_tx=768;
   options.user_agent="ArquedyMini/0.9.3";
   auto client=esp_http_client_init(&options);
@@ -48,14 +87,27 @@ bool download(Source id,int year){
   if(!client)pendingReport.set("Cliente HTTPS");
   if(client && !interrupted()){
     esp_http_client_set_header(client,"Accept-Encoding","identity");
-    esp_err_t opened=esp_http_client_open(client,0);
-    if(opened!=ESP_OK)pendingReport.set("Abrir HTTPS",int(opened));
+    pendingReport.freeK=ESP.getFreeHeap()/1024;
+    pendingReport.blockK=ESP.getMaxAllocHeap()/1024;
+    opened=esp_http_client_open(client,0);
+    if(opened==ESP_ERR_HTTP_CONNECT){
+      err.socketError=esp_http_client_get_errno(client);
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5,5,0)
+      err.cause=esp_http_client_get_and_clear_last_tls_error(client,&err.tls,&err.flags);
+#endif
+    }
     if(opened==ESP_OK){
+      esp_http_client_set_timeout_ms(client,5500);
       auto length=esp_http_client_fetch_headers(client);
       int status=esp_http_client_get_status_code(client);
       if(length<0)pendingReport.set("Cabecalho",int(length));
       else pendingReport.set("HTTP",status);
-      if(status==200){
+      // Do not compete with the TLS handshake for a contiguous reader buffer.
+      if(status==200 && !interrupted()){
+        reader=new(std::nothrow) Reader(id);
+        if(!reader)pendingReport.set("RAM leitor",int(ESP.getMaxAllocHeap()));
+      }
+      if(reader){
         char buf[512];
         Tick start=millis();
         int size=0,lastRead=0;
@@ -79,6 +131,7 @@ bool download(Source id,int year){
     }
   }
   if(client)esp_http_client_cleanup(client);
+  if(opened!=ESP_OK)err.describe(pendingReport,opened);
   delete reader;
   return ok;
 }
@@ -130,6 +183,7 @@ void tick(Tick n){
   manual=-1;
   if(ESP.getFreeHeap()<112000)freeFrame();
   pauseFetch=false;current=id;fetchBusy=true;
+  pendingReport=Report{};
   pendingReport.set("Iniciando");
   unsigned heap=ESP.getFreeHeap();
   if(heap<67000){pendingReport.set("RAM livre",int(heap));completed=-1;return;}
@@ -203,7 +257,9 @@ void drawFeed(Tick n){
       snprintf(line,sizeof line,"Valor %d",slot.report.code);
       textLine(line,58);
     }
-    snprintf(line,sizeof line,"RAM %u / %u",unsigned(ESP.getFreeHeap()/1024),unsigned(ESP.getMaxAllocHeap()/1024));
+    if(!why && slot.report.freeK)
+      snprintf(line,sizeof line,"Pre TLS %u / %u",unsigned(slot.report.freeK),unsigned(slot.report.blockK));
+    else snprintf(line,sizeof line,"RAM %u / %u",unsigned(ESP.getFreeHeap()/1024),unsigned(ESP.getMaxAllocHeap()/1024));
     textLine(line,75,cyan);
   }
   snprintf(line,sizeof line,"%s%lum",slot.failed?"Falhou / ha ":"Ha ",(unsigned long)((n-slot.at)/60000));
