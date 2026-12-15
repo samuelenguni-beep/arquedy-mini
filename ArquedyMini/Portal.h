@@ -195,6 +195,10 @@ void networkBegin(){
   esp_sntp_set_time_sync_notification_cb(timeReceived);
   radioOnly=false;onlineMode=true;WiFi.persistent(false);WiFi.mode(WIFI_STA);
   WiFi.setSleep(extra.portable);WiFi.setAutoReconnect(true);
+#if ARQ_TOUCH
+  // Explicit sketch credentials take precedence over the saved portal network.
+  if(strlen(ARQ_SSID)){WiFi.begin(ARQ_SSID,ARQ_PASSWORD);return;}
+#endif
   String net=memory.getString("network","");int i=net.indexOf('\n');
   if(i>0){
     String id=net.substring(0,i),pass=net.substring(i+1);

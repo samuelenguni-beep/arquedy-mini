@@ -2,8 +2,13 @@
 #if __has_include("Private.h")
 #include "Private.h"
 #else
+// Wi-Fi 2,4 GHz. Edite as aspas apenas na sua copia local.
+// Se houver Private.h, os valores desse arquivo substituem este bloco.
 #define ARQ_SSID ""
 #define ARQ_PASSWORD ""
+// VPS opcional. Descomente as duas linhas e preencha localmente.
+// #define ARQ_API_URL "https://api.exemplo.com/v1/resumo"
+// #define ARQ_API_TOKEN ""
 #endif
 #define ARQ_BLE 1
 #define ARQ_LED 1

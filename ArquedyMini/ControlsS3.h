@@ -5,6 +5,7 @@ int sceneId(){
 }
 void controls(bool invalidate=false){
   int scene=sceneId();
+  if(scene==FACE)scene=100+tab;
   int active=finger.down && !finger.ignore && finger.x>=240?finger.y/60:-1;
   static int oldScene=-1,oldActive=-1;
   if(invalidate)oldScene=-1;
@@ -12,7 +13,7 @@ void controls(bool invalidate=false){
   const char *a="A",*b="B";
   if(phone::pin>=0 || clearing){a="Nao";b="Sim";}
   else if(assist.pending){a="Adiar";b="Sair";}
-  else if(page==FACE){a="Menu";b="Afeto";}
+  else if(page==FACE){a="Abas";b=tab==PET_TAB?"Afeto":"Abrir";}
   else if(page==MENU){a="Prox";b="Abrir";}
   else if(page==COLORS){a="Mudar";b="Salvar";}
   const char *labels[]={a,b,"Inicio","Cores"};
@@ -55,11 +56,17 @@ Event readFinger(Tick n){
     case F::LONGER_B:return RESET;
     case F::HOME:return BACK;
     case F::PALETTE:return BOTH;
-    case F::PREV:case F::ROW_UP:
+    case F::PREV:
       selected=selected==CLOCK?COUNT-1:selected-1;
-      return cmd==F::PREV?NONE:B;
-    case F::ROW_DOWN:selected=selected==COUNT-1?CLOCK:selected+1;return B;
-    case F::ROW_MID:return B;
+      return NONE;
+    case F::ROW:
+      selected=CLOCK+(selected-CLOCK+finger.rowOffset()+COUNT-CLOCK)%(COUNT-CLOCK);
+      return B;
+    case F::TAB:
+      tab=finger.tabIndex();duration=0;
+      return tab==MENU_TAB?B:NONE;
+    case F::SWIPE_LEFT:return A;
+    case F::SWIPE_RIGHT:tab=(tab+3)%4;duration=0;return NONE;
     default:return NONE;
   }
 }

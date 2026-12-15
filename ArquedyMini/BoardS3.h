@@ -88,17 +88,18 @@ void boardBegin(){
   lcd.fillScreen(0);
 }
 // Expand the 128x128 artwork in strips without a full 320x240 framebuffer.
-void largeFrame(uint16_t *src,uint16_t *prev){
+template<class Canvas>
+void largeFrame(const Canvas &canvas,const uint8_t *src,uint8_t *prev){
   static uint16_t strip[240*8];
   for(int y=0;y<240;y+=8){
     int first=y*128/240,end=(y+7)*128/240+1;
-    if(prev && !memcmp(prev+128*first,src+128*first,(end-first)*256))continue;
+    if(prev && !memcmp(prev+128*first,src+128*first,(end-first)*128))continue;
     for(int row=0;row<8;row++){
       auto line=src+128*((y+row)*128/240);
-      for(int x=0;x<240;x++)strip[row*240+x]=line[x*128/240];
+      for(int x=0;x<240;x++)strip[row*240+x]=canvas.rgb(line[x*128/240]);
     }
     lcd.drawRGBBitmap(0,y,strip,240,8);
   }
-  if(prev)memcpy(prev,src,32768);
+  if(prev)memcpy(prev,src,128*128);
 }
 }

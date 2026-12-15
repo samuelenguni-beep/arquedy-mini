@@ -22,6 +22,10 @@ jobs:
           arduino-cli lib install "NimBLE-Arduino@2.6.0" "Adafruit GFX Library" "Adafruit ILI9341"
       - name: Compilar para ESP32-S3
         run: arduino-cli compile --fqbn esp32:esp32:esp32s3:PartitionScheme=huge_app,USBMode=hwcdc --output-dir build ArquedyMini
+      - name: Verificar também o modo VPS com dados fictícios
+        run: |
+          printf '%s\n' '#define ARQ_SSID "teste"' '#define ARQ_PASSWORD ""' '#define ARQ_API_URL "https://example.invalid/v1/resumo"' '#define ARQ_API_TOKEN "teste"' > ArquedyMini/Private.h
+          arduino-cli compile --clean --fqbn esp32:esp32:esp32s3:PartitionScheme=huge_app,USBMode=hwcdc --output-dir build-vps ArquedyMini
       - uses: actions/upload-artifact@v4
         with:
           name: ArquedyMini-S3

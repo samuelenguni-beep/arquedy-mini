@@ -3,8 +3,14 @@
 int main(){
  using namespace ui;appBegin();timer=20000;
  present();assert(pixelsWritten==16384);pixelsWritten=0;present();assert(!pixelsWritten);
- for(int i:{0,1,127,128,16383})g.getBuffer()[i]=1;
+ static_assert(sizeof(*g.getBuffer())==1,"one byte per pixel");
+ for(int i:{0,1,127,128,16383})g.drawPixel(i%128,i/128,0x76fb);
  present();assert(pixelsWritten==5);
+ for(int i:{0,1,127,128,16383})assert(displayed[i]==0x76fb);
+ g.fillScreen(0x10c5);g.drawFastHLine(0,2,128,0xfe29);g.drawFastVLine(127,0,128,0xffff);
+ freeFrame();pixelsWritten=0;present();assert(pixelsWritten==16384);
+ assert(displayed[0]==0x10c5 && displayed[256]==0xfe29 && displayed[383]==0xffff);
+ pixelsWritten=0;present();assert(!pixelsWritten);
  action(RESET,timer);assert(page==ENERGY);action(B,timer);assert(extra.portable);
  action(A,timer);assert(page==HIBERNATE);action(A,timer);assert(cursor==1);
  action(B,timer);assert(page==POWER_OFF);action(B,timer);assert(!ending);

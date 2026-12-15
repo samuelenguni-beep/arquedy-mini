@@ -39,9 +39,16 @@ int main(){
   assert(tap(260,90,3000)==F::LONGER_B);
   assert(tap(260,150,40)==F::HOME);
   assert(tap(260,210,40)==F::PALETTE);
-  assert(tap(100,60,40,1)==F::ROW_UP);
-  assert(tap(100,116,40,1)==F::ROW_MID);
-  assert(tap(100,167,40,1)==F::ROW_DOWN);
+  for(int row=0;row<5;row++){
+    assert(tap(100,48+34*row,40,1)==F::ROW && f.rowOffset()==row-2);
+  }
+  const int tabs[]={20,75,140,210};
+  for(int i=0;i<4;i++)assert(tap(tabs[i],226,40)==F::TAB && f.tabIndex()==i);
+  assert(tap(100,210,40,1)==F::IDLE);
+  feed(true,t,180,100);feed(true,t+100,65,105);
+  assert(feed(false,t+130)==F::SWIPE_LEFT);t+=200;
+  feed(true,t,50,100);feed(true,t+100,170,105);
+  assert(feed(false,t+130)==F::SWIPE_RIGHT);t+=200;
   assert(tap(100,60,160,1,70)==F::PREV);
   assert(tap(100,130,160,1,-70)==F::NEXT);
   assert(tap(40,100,40,3)==F::LEFT);

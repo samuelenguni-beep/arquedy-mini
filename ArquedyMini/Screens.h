@@ -2,14 +2,14 @@
 void accent(int id){
   unsigned level=1+pet.xp/100;
   if(level>=10)for(int i=-1;i<2;i+=2)g.fillCircle(64+40*i,45,2,0x7dff);
-  if(level>=15)for(int i=-1;i<2;i+=2)g.drawLine(64+37*i,74,64+41*i,70,gold);
-  if(level>=20)for(int i=-1;i<2;i+=2)g.drawLine(64+37*i,79,64+41*i,75,gold);
+  if(level>=15)for(int i=-1;i<2;i+=2)g.drawLine(64+37*i,63,64+41*i,59,gold);
+  if(level>=20)for(int i=-1;i<2;i+=2)g.drawLine(64+37*i,67,64+41*i,64,gold);
   if(level>=30)for(int i=-1;i<2;i+=2)g.fillCircle(64+32*i,26,2,pink);
   if(level>=40)for(int i=-1;i<2;i+=2)g.drawLine(64+35*i,26,64+39*i,22,cyan);
   if(level>=50)for(int i=-1;i<2;i+=2)g.fillTriangle(64+i*37,18,64+i*41,23,64+i*45,18,gold);
 
   if(id==1){
-    for(int i=-1;i<=1;i+=2){g.fillCircle(64+5*i,74,3,gold);g.fillTriangle(64+6*i,71,64+16*i,71,64+7*i,77,gold);}
+    for(int i=-1;i<=1;i+=2){g.fillCircle(64+5*i,63,3,gold);g.fillTriangle(64+6*i,60,64+16*i,60,64+7*i,66,gold);}
   }
   if(id==2){
     for(int k=-2;k<=2;k++)g.fillCircle(64+k*6,22+k*k,3,k%2?pink:gold);
@@ -30,7 +30,7 @@ void gameDraw(Tick n){
     textLine("A Prox  B Jogar",100,cyan);return;
   }
   if(game.phase==Arcade::RESULT){
-    textLine(game.won?"Mandou bem!":"Quase...",23,gold);
+    textLine(game.won?"Mandou bem!":"Quase...",75,gold);
     eyes(game.won?HAPPY:SAD,n);
     snprintf(b,sizeof b,"%s %d",game.record?"Recorde":"Pontos",game.score);
     textLine(b,89);textLine(gotPrize?"+10 XP  +2 moedas":game.won?"Boa partida":"Mais uma?",102,cyan);

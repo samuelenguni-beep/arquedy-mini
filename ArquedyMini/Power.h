@@ -52,8 +52,17 @@ void resumeAll(Tick n){
   assist.pending=r.pending;assist.delayed=r.delayed;
   if(!memory.remove("resume1"))notice("Verifique memoria",SAD,n);
 }
-uint16_t *previous=nullptr;
+uint8_t *previous=nullptr;
 void freeFrame(){free(previous);previous=nullptr;}
+void sendRun(int start,int end){
+  uint16_t row[128];
+  const auto *pixels=g.getBuffer();
+  for(int i=start;i<end;i++)row[i-start]=g.rgb(pixels[i]);
+  lcd.drawRGBBitmap(start%128,start/128,row,end-start,1);
+}
+void fullFrame(){
+  for(int start=0;start<128*128;start+=128)sendRun(start,start+128);
+}
 void present(){
   auto *pixels=g.getBuffer();
 #if ARQ_TOUCH
@@ -66,21 +75,22 @@ void present(){
      && !fetchBusy
 #endif
   ){
-    previous=(uint16_t*)malloc(32768);
-    largeFrame(pixels,nullptr);
-    if(previous)memcpy(previous,pixels,32768);
-  }else largeFrame(pixels,previous);
+    previous=(uint8_t*)malloc(128*128);
+    largeFrame(g,pixels,nullptr);
+    if(previous)memcpy(previous,pixels,128*128);
+  }else largeFrame(g,pixels,previous);
 #else
   if(!previous){
-    lcd.drawRGBBitmap(0,0,pixels,128,128);
+    fullFrame();
 #if defined(ARDUINO_ARCH_ESP32)
     #if ARQ_WEB
     if(fetchBusy)return;
 #endif
     if(ESP.getFreeHeap()<84000)return;
 #endif
-    previous=(uint16_t*)malloc(32768);
-    if(previous)memcpy(previous,pixels,32768);
+    constexpr size_t frameBytes=128*128;
+    previous=(uint8_t*)malloc(frameBytes);
+    if(previous)memcpy(previous,pixels,frameBytes);
     return;
   }
   for(int y=0;y<128;y++){
@@ -89,7 +99,7 @@ void present(){
       if(previous[i]==pixels[i]){i++;continue;}
       int first=i;
       do{previous[i]=pixels[i];i++;}while(i<end && previous[i]!=pixels[i]);
-      lcd.drawRGBBitmap(first%128,y,pixels+first,i-first,1);
+      sendRun(first,i);
     }
   }
 #endif
@@ -103,9 +113,9 @@ bool blocked(Tick n){
 void powerMessage(const char *top,const char *bottom){
   g.fillScreen(0);textLine(top,40,cyan,2);textLine(bottom,78);
 #if ARQ_TOUCH
-  lcd.fillRect(240,0,80,240,0);largeFrame(g.getBuffer(),nullptr);
+  lcd.fillRect(240,0,80,240,0);largeFrame(g,g.getBuffer(),nullptr);
 #else
-  lcd.drawRGBBitmap(0,0,g.getBuffer(),128,128);
+  fullFrame();
 #endif
 }
 void finishPower(Tick n){

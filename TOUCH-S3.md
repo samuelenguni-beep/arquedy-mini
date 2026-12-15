@@ -7,7 +7,17 @@ Use a versão com FT6336G capacitivo. A seleção do ESP32-S3 ativa este conjunt
 1. Baixe o [ZIP desta versão](https://github.com/samuelenguni-beep/arquedy-mini/archive/refs/heads/esp32s3-touch-28.zip), extraia e abra **ArquedyMini/ArquedyMini.ino**.
 2. Instale **esp32 by Espressif Systems 3.3.10**, **NimBLE-Arduino 2.6.0**, **Adafruit GFX Library**, **Adafruit BusIO** e **Adafruit ILI9341**. O áudio usa ESP_I2S do pacote ESP32.
 3. Selecione **ESP32S3 Dev Module**, **Huge APP (3MB No OTA)**, **Hardware CDC and JTAG** e o tamanho de flash da placa. Grave por USB. Essa partição não permite atualização OTA.
-4. Para personalizar a rede, mantenha Private.h apenas localmente. As funções Wi-Fi, BLE e consultas usam a configuração do projeto existente.
+4. Antes de gravar, configure a rede conforme abaixo.
+
+## Wi-Fi e VPS
+
+Abra a aba **Config.h** na IDE e preencha as aspas de `ARQ_SSID` e `ARQ_PASSWORD` com uma rede de 2,4 GHz. Grave o sketch por USB. O ícone Wi-Fi aparece na barra superior e **Menu → Painel** mostra o IP quando conectado.
+
+Se já tiver o **Private.h** do C3, copie-o para a pasta do sketch antes de abrir a IDE. Nesse caso edite apenas o Private.h, que substitui o bloco de credenciais do Config.h. Também é possível fazer uma cópia de **Private.h.example** com esse nome. Guarde os dados apenas localmente. Não publique o Config.h preenchido nem o binário personalizado.
+
+Com SSID preenchido, o S3 usa a rede definida no código. Com SSID vazio, usa a rede salva no painel ou abre Arquedy-Config se não houver rede salva. Na reconexão de um telefone já pareado, o Bluetooth pode iniciar primeiro.
+
+Para usar a VPS, habilite também `ARQ_API_URL` e `ARQ_API_TOKEN` no mesmo arquivo, com a URL HTTPS completa terminando em `/v1/resumo` e o token sem o prefixo Bearer. Sem essas definições o firmware faz as consultas diretas de clima, futebol e notícias. A temperatura pode mostrar traços até a primeira atualização.
 
 ## Controles
 
@@ -15,11 +25,13 @@ O desenho ocupa 240 × 240 pixels. Na faixa de 80 pixels à direita ficam, de ci
 
 | Onde | Gesto | Ação |
 |---|---|---|
-| Rosto | Toque no rosto ou em Afeto | Carinho |
+| Aba PET | Toque no rosto ou em Afeto | Carinho |
 | Rosto | Segure o rosto por 1 s / 3 s | Relógio / Energia |
-| Rosto | Menu | Abre a lista |
+| Tela inicial | Toque em PET, FOCO ou STATUS | Mostra o resumo da aba. Toque no quadro ou em Abrir para entrar em Foco ou Status |
+| Tela inicial | Deslize na horizontal ou toque em Abas | Alterna entre as quatro abas |
+| Tela inicial | Toque em MENU | Abre a lista |
 | Menu | Deslize para cima ou para baixo | Próxima opção ou anterior |
-| Menu | Toque em uma das três linhas | Abre a opção tocada |
+| Menu | Toque em uma das cinco linhas | Abre a opção tocada |
 | Jogos e demais telas | Metade esquerda / direita do quadro | A / B, inclusive comandos longos |
 | Barra lateral | Início / Cores | Voltar ao rosto / abrir a paleta |
 | Energia | Segure B por 1 s e solte antes de 3 s | Ativa ou desativa o brilho automático e salva a preferência |

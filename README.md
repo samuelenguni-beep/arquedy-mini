@@ -1,20 +1,44 @@
-# Arquedy Mini
+# Arquedy Mini • ESP32-S3 Touch 2,8″
 
-**ESP32-S3 de 2,8″ com touch** — [Instalação, gestos, áudio e brilho automático](TOUCH-S3.md). As instruções de botões físicos abaixo são do C3. No S3 use os controles laterais equivalentes.
+**[Instalação no S3, Wi-Fi na IDE e controles por toque](TOUCH-S3.md)**
+
+Esta versão adapta o painel do [C3 com API](https://github.com/samuelenguni-beep/arquedy-mini/tree/488fcb8b9e3f1d4d75eb3658265d2d0e9cd54ed8) para o LCDWIKI. A documentação abaixo descreve as funções originais do C3. No S3, use os comandos na tela. O teste de hardware citado abaixo foi feito no C3.
+
+## Referência do C3
 
 **Pet virtual de mesa para ESP32-C3 • Firmware 0.9.3 em testes**
 
 Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jogos e as ferramentas da rotina. O pet continua funcionando sem internet. Na rede local, o navegador do celular permite ajustar a personalidade, consultar o progresso e exportar um backup.
 
+**API opcional para VPS** · [Instalação no Ubuntu com Docker e configuração no ESP32](api/README.md). Sem `ARQ_API_URL`, as consultas diretas continuam ativas.
+
+**Teste na placa em 14/12/2026** — O responsável pelo projeto confirmou o funcionamento do [firmware 99c96c9](https://github.com/samuelenguni-beep/arquedy-mini/commit/99c96c910cb37a2462319ccd6bccc32f19e57408) com a API hospedada em Ubuntu, Docker Compose e Cloudflare Tunnel. Veja [como reproduzir a instalação](api/README.md#cloudflare-tunnel) e [como testar o resumo](api/README.md#teste-externo).
+
+## Interface
+
+O início mostra a hora e a temperatura externa da cidade configurada. A aba PET mostra o nível e o XP. Toque em A para ver a contagem em FOCO, a meta diária em STATUS ou a opção selecionada em MENU. A meta diária considera os minutos de sessões concluídas. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
+
+![Simulação das quatro abas, clima e modo noturno com dados de exemplo](ArquedyMini/Abas.png)
+
+**Atualização de uma versão anterior**
+
+Extraia a nova versão em outra pasta. Copie apenas o seu `Private.h` anterior para junto do novo `ArquedyMini.ino` e abra esse novo sketch. Confira se existe `Summary.h`. Com a URL configurada, o título da tela deve ser **Clima / API**. A indicação **Clima / direto** identifica as consultas individuais. Se aparecer apenas **Clima**, confira a versão gravada. Veja o [guia de diagnóstico](api/README.md#diagnostico).
+
+![Nove telas simuladas com dados de exemplo](ArquedyMini/Telas.png)
+
 ## Controles rápidos
 
-No rosto, **toque A para abrir o menu**. Toque A de novo até chegar à opção desejada e toque **B para abrir**. Para voltar ao rosto, **segure A por 1 segundo e solte**.
+No rosto, **toque A até destacar MENU e confirme com B**. Toque A de novo até chegar à opção desejada e toque **B para abrir**. Para voltar ao rosto, **segure A por 1 segundo e solte**.
 
-Se os botões não têm letras, teste no rosto. O que abre o menu é **A** (GPIO 8). O que faz carinho é **B** (GPIO 10).
+Se os botões não têm letras, teste no rosto. O que muda o atalho é **A** (GPIO 8). O que confirma a seleção é **B** (GPIO 10).
 
 | Onde você está | O que fazer | Resultado |
 |---|---|---|
-| Rosto | B curto | Faz carinho |
+| Rosto | A curto | Alterna entre PET, FOCO, STATUS e MENU |
+| PET | B curto | Faz carinho |
+| FOCO | B curto | Abre a contagem. Outro toque em B inicia ou pausa |
+| STATUS | B curto | Mostra a meta diária. A alterna entre produtividade, atributos e perfil |
+| MENU | B curto | Abre a lista de funções |
 | Rosto | B por 1 s | Abre o relógio |
 | Rosto | B por 3 s | Abre Energia |
 | Menu | A curto / B curto | Avança / abre a opção destacada |
@@ -146,7 +170,7 @@ Na seleção, **A** troca de jogo e **B** inicia. No resultado, **A** volta à l
 
 ## Novidades da 0.9.2
 
-- **Clima** com previsão e aviso de chuva para a próxima hora. A cidade padrão é São Paulo e pode ser alterada em Private.h.
+- **Clima** com previsão e aviso de chuva para a próxima hora. Em modo direto, ajuste a cidade e as coordenadas em Private.h. No modo API, a VPS define a localização.
 - **São Paulo FC** com os próximos jogos e últimos resultados. **Notícias** com manchetes e resumos do g1.
 - Personalidades mais curtas sem repetição consecutiva. Animações a cada 5 a 20 segundos, raiva temporária e tristeza gradual.
 - Inclui os modos Mesa e Portátil, hibernação e desligamento com verificação da gravação da versão 0.9.1. No rosto, segure B por 3 segundos e solte para abrir Energia.
@@ -158,7 +182,7 @@ Nas telas online, A avança e B atualiza. Para receber previsões regulares, man
 1. Baixe o projeto em **Code → Download ZIP**, extraia a pasta inteira e abra [ArquedyMini.ino](ArquedyMini/ArquedyMini.ino) no Arduino IDE. Mantenha os arquivos da pasta juntos.
 2. No gerenciador de placas, instale **esp32 by Espressif Systems**. A referência usada na análise de código é a versão **3.3.10**. No gerenciador de bibliotecas, instale **Adafruit GFX Library**, **Adafruit ST7735 and ST7789 Library**, **Adafruit BusIO** e **NimBLE-Arduino 2.6.0** de h2zero.
 3. Selecione a placa ESP32-C3 correspondente ao módulo e a porta USB. Confira flash, partições e [pinagem](ArquedyMini/Config.h). Use **Verificar** antes de **Carregar**. Em atualizações, preserve o esquema de partições e mantenha a opção de apagar toda a flash desativada.
-4. No rosto, toque em **A** para entrar no menu. Use **A** para avançar e **B** para selecionar. Segure **A** por cerca de um segundo para voltar ao rosto.
+4. No rosto, use **A** até destacar **MENU** e confirme com **B**. Use **A** para avançar e **B** para selecionar. Segure **A** por cerca de um segundo para voltar ao rosto.
 
 ## Conectar pelo celular
 
@@ -185,7 +209,7 @@ A iluminação do modelo de referência está ligada diretamente à alimentaçã
 
 | Área | O que experimentar |
 |---|---|
-| Pet | Veja as 28 expressões no menu, faça carinho com B e ajuste o sarcasmo pelo painel. A energia, o afeto e os hábitos influenciam as reações. |
+| Pet | Veja as 28 expressões no menu, faça carinho com B em PET e ajuste o sarcasmo pelo painel. A energia, o afeto e os hábitos influenciam as reações. |
 | Jogos | Reflexo, memória, desvio, pedra-papel-tesoura, pesca, equilíbrio, corrida e conta rápida. Há recordes, moedas e metas semanais. |
 | Rotina | Pomodoro com pausas automáticas, cronômetro com voltas, temporizador, três alarmes, hidratação e registro de treinos. |
 | Dados | Histórico de até 30 dias, dez treinos e backup local. O firmware grava mudanças periódicas a cada dez minutos e antecipa algumas gravações. |

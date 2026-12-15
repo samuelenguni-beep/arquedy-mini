@@ -30,7 +30,13 @@ with tempfile.TemporaryDirectory() as tmp:
     source = source.replace("// PHONE_EVENTS", phone[phone.index("static std::atomic<bool> inMenu"):phone.index("inline bool protecting")])
     source = source.replace("// PHONE_ADVERTISE", phone[phone.index("inline bool announce()"):phone.index("static NimBLECharacteristic *media")])
     radio.write_text(source, encoding="utf-8")
-    for name in ("radio", "power", "check", "net", "feeds", "touch"):
+    online = (work / "Online.h").read_text(encoding="utf-8")
+    https = work / "https.cpp"
+    source = https.read_text(encoding="utf-8")
+    source = source.replace("// ONLINE_REPORT", online[online.index("struct Report {"):online.index("Report pendingReport")])
+    source = source.replace("// ONLINE_ERROR", online[online.index("struct OpenError {"):online.index("#if ESP_IDF_VERSION")])
+    https.write_text(source, encoding="utf-8")
+    for name in ("https", "radio", "power", "check", "net", "feeds", "touch"):
         if shutil.which("cl"):
             cmd = ["cl", "/nologo", "/EHsc", "/std:c++17", "/I.", name + ".cpp"]
         else:
