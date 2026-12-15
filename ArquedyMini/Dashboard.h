@@ -66,13 +66,39 @@ void countdownBar(int y){
 }
 void dashboard(Tick n,Mood m,bool note,const char *song){
   bool pause=pauseClock.running;
-  bool night=life.sleeping(hour) && !focus.running && !pause && !*song && !rest.running && !note;
+  bool night=tab==PET_TAB && life.sleeping(hour) && !focus.running && !pause && !*song && !rest.running && !note;
   if(night)g.fillScreen(0x0022);
   topBar(n);
   eyes(night?ASLEEP:pause&&!note?HAPPY:m,n);accent(extra.style);
   if(night){
     textLine("Modo noturno",78,0x9499);
-    textLine(tab==PET_TAB?"B Carinho":"B Abrir",97,muted);
+    textLine("B Carinho",97,muted);
+  }else if(tab==PET_TAB){
+    char b[36];
+    textLine("MEU PET",73,cyan);
+    snprintf(b,sizeof b,"Nivel %lu   %lu XP",1ul+pet.xp/100,(unsigned long)pet.xp);
+    textLine(b,85,white);
+    g.fillRoundRect(8,96,112,3,1,cardBlue);
+    int progress=int(pet.xp%100)*112/100;
+    if(progress)g.fillRect(8,96,progress,3,cyan);
+    if(!note){
+      if(rest.running){
+        Tick limit=assist.restLimit();
+        snprintf(b,sizeof b,"Descanso %lu s",(unsigned long)(rest.total>=limit?0:(limit-rest.total+999)/1000));
+        textLine(b,105,gold);
+      }else if(*song)scroll(song,105,n);
+      else textLine("B Fazer carinho",105,muted);
+    }
+  }else if(tab==STATUS_TAB){
+    char b[32];
+    textLine("META DIARIA",73,cyan);
+    snprintf(b,sizeof b,"%u / %u min",unsigned(extra.history[0].focusMin),unsigned(extra.goal));
+    textLine(b,86,white);
+    if(!note)textLine("B Ver status",105,muted);
+  }else if(tab==MENU_TAB){
+    textLine("MENU",73,cyan);
+    textLine(items[selected],86,white);
+    if(!note)textLine("B Abrir menu",105,muted);
   }else{
     textLine(pause?"HORA DA PAUSA":focus.running?"EM FOCO":focus.total?"FOCO PAUSADO":"MODO FOCO",73,pause?gold:cyan);
     countdownBar(83);
@@ -176,7 +202,7 @@ void weatherCard(Tick n){
   const char *sky=strstr(item.title," C  ");
   if(!sky){online::drawFeed(n);return;}
   sky+=4;
-  char b[36];snprintf(b,sizeof b,"%s 1/%d",ARQ_CITY,slot.data.count);
+  char b[36];snprintf(b,sizeof b,"%s 1/%d",online::city,slot.data.count);
   scroll(b,23,n-lastInput);
   if(!strcmp(sky,"Ceu limpo") && (hour>=18 || (hour>=0 && hour<6))){
     g.fillCircle(21,48,12,gold);g.fillCircle(26,44,11,navy);

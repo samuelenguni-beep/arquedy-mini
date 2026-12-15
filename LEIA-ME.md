@@ -1,12 +1,14 @@
 # Arquedy Mini 0.9.3 | Edição pública
 
-Por padrão, a previsão usa **São Paulo capital**. Para alterar, copie ArquedyMini/Private.h.example para Private.h na mesma pasta. Edite ARQ_CITY com o nome curto em ASCII e ARQ_COORDS com a latitude e longitude decimais da cidade. Mantenha o fuso UTC−3. Use a localização aproximada da cidade. Deixe os campos de Wi-Fi vazios para configurar a rede pelo painel. Nunca publique Private.h nem o binário personalizado.
+No modo direto, a previsão padrão usa **São Paulo capital**. Para alterar, copie ArquedyMini/Private.h.example para Private.h na mesma pasta. Edite ARQ_CITY com o nome curto em ASCII e ARQ_COORDS com a latitude e longitude decimais da cidade. Mantenha o fuso UTC−3. Use a localização aproximada da cidade. Deixe os campos de Wi-Fi vazios para configurar a rede pelo painel. Nunca publique Private.h nem o binário personalizado.
 
 Para personalizar a saudação do relógio, adicione por exemplo `#define ARQ_USER "Ana"` ao seu `Private.h` local. Use até oito caracteres sem acentos. Sem essa opção, o relógio mostra apenas a saudação.
 
 ## Clima, São Paulo FC e notícias
 
-Selecione MENU com A e confirme com B, avance com A e toque B para selecionar uma das três telas no fim da lista. Dentro da tela, A avança, B solicita uma atualização da fonte exibida e A por 1 segundo leva de volta ao rosto. A hora precisa estar ajustada para validar os certificados HTTPS. As buscas rodam no próprio ESP32, uma por vez, sem chave de API ou computador auxiliar.
+Selecione MENU com A e confirme com B, avance com A e toque B para selecionar uma das três telas no fim da lista. Dentro da tela, A avança, B solicita uma atualização e A por 1 segundo leva de volta ao rosto. A hora precisa estar ajustada para validar os certificados HTTPS. No modo direto, o ESP32 consulta cada fonte separadamente.
+
+No modo **Clima / API**, a VPS mantém as quatro fontes em cache nos intervalos da tabela. O ESP32 busca o resumo a cada 15 minutos e tenta novamente após 5 minutos em caso de falha. B consulta o resumo completo já disponível na VPS. Configure a localização no arquivo local `api/.env` da VPS. Consulte o [guia da API](api/README.md) para configurar a URL e o token no `Private.h` da placa.
 
 | Tela | Conteúdo | Atualização com Wi-Fi ligado |
 | --- | --- | --- |

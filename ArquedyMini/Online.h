@@ -23,9 +23,42 @@ std::atomic<int> completed{0}; // 1 success, -1 failure. Single producer.
 int current=-1,manual=-1;
 Tick lastRequest=0,lastWarning=0;
 bool rainPending=false;
+#ifdef ARQ_API_URL
+char city[17]="";
+char *body=nullptr;
+bool retry=false;
+void publish(Tick n,bool success){
+  cJSON *doc=success?cJSON_ParseWithOpts(body,nullptr,true):nullptr;
+  delete[] body;body=nullptr;
+  bool valid=summary::valid(doc);
+  if(success && !valid)pendingReport.set("Formato API");
+  retry=false;
+  rainPending=false;
+  for(int i=0;i<TOTAL;i++){
+    Cache &slot=cache[i];
+    slot.report=pendingReport;slot.attempt=n;
+    unsigned age=0;
+    if(valid && summary::read(doc,i,slot.data,age,slot.failed)){
+      slot.valid=true;slot.at=n-age*1000u;
+      if(i==WEATHER){
+        strcpy(city,summary::field(doc,"city")->valuestring);
+        rainPending=slot.data.rain && (!lastWarning || n-lastWarning>=3600000);
+      }
+    }else{
+      slot.failed=true;
+      if(valid)slot.report.set("Fonte ausente",i);
+    }
+    retry|=slot.failed;
+  }
+  cJSON_Delete(doc);
+}
+#else
+const char *const city=ARQ_CITY;
 Batch result;
+#endif
 std::atomic<bool> pauseFetch{false};
 bool interrupted(){return pauseFetch || phone::protecting(millis());}
+#ifndef ARQ_API_URL
 const char *const api[]={
   "https://api.open-meteo.com/v1/forecast?" ARQ_COORDS
   "&current=temperature_2m,weather_code&hourly=precipitation_probability,precipitation,temperature_2m&forecast_hours=6&timezone=America%2FSao_Paulo",
@@ -33,6 +66,7 @@ const char *const api[]={
   "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/2026/schedule?lang=pt&region=br",
   "https://g1.globo.com/rss/g1/"
 };
+#endif
 // Keep the transport detail before client cleanup discards the TLS context.
 struct OpenError {
   esp_err_t cause=ESP_OK;
@@ -50,6 +84,7 @@ struct OpenError {
       r.set("RAM no HTTPS",detail);
     else if(cause==ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT || mbed==MBEDTLS_ERR_SSL_TIMEOUT ||
             socketError==ETIMEDOUT)r.set("Tempo esgotado",detail);
+    else if(mbed==MBEDTLS_ERR_X509_FATAL_ERROR)r.set("Erro X509",detail);
     else if(tls)r.set("Negociacao TLS",tls);
     else if(socketError>0)r.set("Socket TCP",socketError);
     else if(cause==ESP_ERR_ESP_TLS_FAILED_CONNECT_TO_HOST)r.set("Conexao TCP",cause);
@@ -68,10 +103,20 @@ esp_err_t captureDisconnect(esp_http_client_event_t *event){
 }
 #endif
 bool download(Source id,int year){
+#ifdef ARQ_API_URL
+#ifndef ARQ_API_TOKEN
+  pendingReport.set("Falta token API");return false;
+#else
+  if(!*ARQ_API_TOKEN){pendingReport.set("Falta token API");return false;}
+#endif
+  const char *url=ARQ_API_URL;
+  if(strncmp(url,"https://",8)){pendingReport.set("API exige HTTPS");return false;}
+#else
   char url[320];
   if(id==RESULTS)snprintf(url,sizeof url,"%s&season=%d",api[id],year);
   else snprintf(url,sizeof url,"%s",api[id]);
   Reader *reader=nullptr;
+#endif
   OpenError err;
   esp_err_t opened=ESP_OK;
   esp_http_client_config_t options={};
@@ -87,6 +132,11 @@ bool download(Source id,int year){
   if(!client)pendingReport.set("Cliente HTTPS");
   if(client && !interrupted()){
     esp_http_client_set_header(client,"Accept-Encoding","identity");
+#if defined(ARQ_API_URL) && defined(ARQ_API_TOKEN)
+    if(esp_http_client_set_header(client,"Authorization","Bearer " ARQ_API_TOKEN)!=ESP_OK){
+      pendingReport.set("Token API");esp_http_client_cleanup(client);return false;
+    }
+#endif
     pendingReport.freeK=ESP.getFreeHeap()/1024;
     pendingReport.blockK=ESP.getMaxAllocHeap()/1024;
     opened=esp_http_client_open(client,0);
@@ -102,6 +152,29 @@ bool download(Source id,int year){
       int status=esp_http_client_get_status_code(client);
       if(length<0)pendingReport.set("Cabecalho",int(length));
       else pendingReport.set("HTTP",status);
+#ifdef ARQ_API_URL
+      if(status==401)pendingReport.set("Token recusado",status);
+      else if(status==403)pendingReport.set("Acesso negado",status);
+      else if(status==503)pendingReport.set("API sem dados",status);
+      // Gunicorn sends Content-Length. Also support chunked proxies.
+      if(status==200 && !interrupted()){
+        if(length>summary::limit)pendingReport.set("Limite API",int(length));
+        else if(!(body=new(std::nothrow) char[summary::limit+1]))pendingReport.set("RAM API");
+        else{
+          int size=0;
+          Tick start=millis();
+          while(size<summary::limit && !interrupted() && millis()-start<15000){
+            int got=esp_http_client_read(client,body+size,summary::limit-size);
+            if(got<=0)break;
+            size+=got;
+            if(length>0 && size==length)break;
+          }
+          body[size]=0;
+          ok=size>0 && !memchr(body,0,size) && esp_http_client_is_complete_data_received(client);
+          pendingReport.set(ok?"Dados OK":"API incompleta",size);
+        }
+      }
+#else
       // Do not compete with the TLS handshake for a contiguous reader buffer.
       if(status==200 && !interrupted()){
         reader=new(std::nothrow) Reader(id);
@@ -127,12 +200,15 @@ bool download(Source id,int year){
         else if(!size)pendingReport.set("Corpo vazio");
         else pendingReport.set("Dados invalidos",size);
       }
+#endif
       esp_http_client_close(client);
     }
   }
   if(client)esp_http_client_cleanup(client);
   if(opened!=ESP_OK)err.describe(pendingReport,opened);
+#ifndef ARQ_API_URL
   delete reader;
+#endif
   return ok;
 }
 void worker(void* param){
@@ -140,7 +216,9 @@ void worker(void* param){
   time_t now=time(nullptr);struct tm d={};localtime_r(&now,&d);
   int year=d.tm_year+1900;
   bool ok=download(id,year);
+#ifndef ARQ_API_URL
   if(ok && !interrupted() && id==RESULTS && !result.count)ok=download(id,year-1);
+#endif
   completed.store(interrupted()?-2:ok?1:-1);
   vTaskDelete(nullptr);
 }
@@ -153,17 +231,33 @@ void tick(Tick n){
   if(fetchBusy && (page==PAIR || phone::protecting(n)))pauseFetch=true;
   int outcome=completed.exchange(0);
   if(outcome==-2){
+#ifdef ARQ_API_URL
+    delete[] body;body=nullptr;
+#endif
     current=-1;fetchBusy=false;lastRequest=n;
     return;
   }
   if(outcome && current>=0){
+#ifdef ARQ_API_URL
+    publish(n,outcome>0);
+#else
     Cache& slot=cache[current];slot.report=pendingReport;slot.failed=outcome<0;slot.attempt=n;
     if(outcome>0){
       slot.valid=true;slot.data=result;slot.at=n;
       if(current==WEATHER)rainPending=result.rain && (!lastWarning || n-lastWarning>=3600000);
     }
+#endif
     current=-1;fetchBusy=false;lastRequest=n;
   }
+#ifdef ARQ_API_URL
+  for(int i=0;i<TOTAL;i++){
+    Cache &slot=cache[i];
+    if(slot.valid && n-slot.at>=2*periods[i]){
+      slot.valid=false;slot.failed=true;slot.data.count=0;
+      slot.report.set("Dados vencidos",i);
+    }
+  }
+#endif
   if(rainPending && n-cache[WEATHER].at>900000)rainPending=false;
   if(rainPending && page==FACE && !assist.pending && phone::pin<0 && !life.sleeping(hour) &&
      n-noticed>=duration){
@@ -173,12 +267,16 @@ void tick(Tick n){
      busyWeb(n) || n<5000 || n-lastRequest<1400 || page==GAMES || page==PAIR ||
      page==POWER_OFF || page==HIBERNATE || phone::pin>=0 || (phone::linked() && !phone::secure))return;
   int id=manual;
+#ifdef ARQ_API_URL
+  if(id<0 && (!cache[WEATHER].attempt || n-cache[WEATHER].attempt>=(retry?300000:periods[WEATHER])))id=WEATHER;
+#else
   if(id<0){
     for(int i=0;i<TOTAL;i++){
       const Cache& s=cache[i];
       if(!s.attempt || n-s.attempt>=(s.failed?300000:periods[i])){id=i;break;}
     }
   }
+#endif
   if(id<0)return;
   manual=-1;
   if(ESP.getFreeHeap()<112000)freeFrame();
@@ -211,7 +309,7 @@ void drawFeed(Tick n){
   int id=indexForPage();auto &slot=cache[id];char line[42];
   int idx=page==FOOTBALL?cursor%3:cursor;
   if(idx>=slot.data.count)idx=0;
-  const char *sub=id==WEATHER?ARQ_CITY:id==NEXT?"Proximos":id==RESULTS?"Resultados":"g1";
+  const char *sub=id==WEATHER?(*city?city:"Clima"):id==NEXT?"Proximos":id==RESULTS?"Resultados":"g1";
   snprintf(line,sizeof line,"%s %d/%d",sub,slot.data.count?idx+1:0,slot.data.count);
   textLine(line,24,gold);
   if(slot.valid && slot.data.count){

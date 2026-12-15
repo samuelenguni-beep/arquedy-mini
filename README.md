@@ -4,9 +4,19 @@
 
 Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jogos e as ferramentas da rotina. O pet continua funcionando sem internet. Na rede local, o navegador do celular permite ajustar a personalidade, consultar o progresso e exportar um backup.
 
-## Interface em teste
+**API opcional para VPS** · [Instalação no Ubuntu com Docker e configuração no ESP32](api/README.md). Sem `ARQ_API_URL`, as consultas diretas continuam ativas.
 
-O início mostra a hora, a temperatura externa da cidade configurada e a contagem de foco. A meta diária considera os minutos de sessões concluídas. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
+**Teste na placa em 14/12/2026** — O responsável pelo projeto confirmou o funcionamento do [firmware 99c96c9](https://github.com/samuelenguni-beep/arquedy-mini/commit/99c96c910cb37a2462319ccd6bccc32f19e57408) com a API hospedada em Ubuntu, Docker Compose e Cloudflare Tunnel. Veja [como reproduzir a instalação](api/README.md#cloudflare-tunnel) e [como testar o resumo](api/README.md#teste-externo).
+
+## Interface
+
+O início mostra a hora e a temperatura externa da cidade configurada. A aba PET mostra o nível e o XP. Toque em A para ver a contagem em FOCO, a meta diária em STATUS ou a opção selecionada em MENU. A meta diária considera os minutos de sessões concluídas. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
+
+![Simulação das quatro abas, clima e modo noturno com dados de exemplo](ArquedyMini/Abas.png)
+
+**Atualização de uma versão anterior**
+
+Extraia a nova versão em outra pasta. Copie apenas o seu `Private.h` anterior para junto do novo `ArquedyMini.ino` e abra esse novo sketch. Confira se existe `Summary.h`. Com a URL configurada, o título da tela deve ser **Clima / API**. A indicação **Clima / direto** identifica as consultas individuais. Se aparecer apenas **Clima**, confira a versão gravada. Veja o [guia de diagnóstico](api/README.md#diagnostico).
 
 ![Nove telas simuladas com dados de exemplo](ArquedyMini/Telas.png)
 
@@ -154,7 +164,7 @@ Na seleção, **A** troca de jogo e **B** inicia. No resultado, **A** volta à l
 
 ## Novidades da 0.9.2
 
-- **Clima** com previsão e aviso de chuva para a próxima hora. A cidade padrão é São Paulo e pode ser alterada em Private.h.
+- **Clima** com previsão e aviso de chuva para a próxima hora. Em modo direto, ajuste a cidade e as coordenadas em Private.h. No modo API, a VPS define a localização.
 - **São Paulo FC** com os próximos jogos e últimos resultados. **Notícias** com manchetes e resumos do g1.
 - Personalidades mais curtas sem repetição consecutiva. Animações a cada 5 a 20 segundos, raiva temporária e tristeza gradual.
 - Inclui os modos Mesa e Portátil, hibernação e desligamento com verificação da gravação da versão 0.9.1. No rosto, segure B por 3 segundos e solte para abrir Energia.

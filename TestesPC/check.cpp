@@ -5,6 +5,18 @@ int main(){
   for(timer=0;timer<65000;timer+=40)appTick();
   assert(page==FACE);
   assert(tab==PET_TAB);
+  const char *titles[]={"MEU PET","MODO FOCO","META DIARIA","MENU"};
+  for(int i=0;i<4;i++){
+    displayText.clear();
+    dashboard(timer,DRY,false,"");
+    assert(tab==i && displayText.find(titles[i])!=std::string::npos);
+    assert((displayText.find("MODO FOCO")!=std::string::npos)==(tab==FOCUS_TAB));
+    action(A,timer);
+  }
+  focus.running=true;
+  displayText.clear();dashboard(timer,DRY,false,"");
+  assert(displayText.find("EM FOCO")==std::string::npos);
+  focus.running=false;
   action(A,timer);action(B,timer);assert(page==POMODORO);
   action(B,timer);assert(focus.running);
   action(B,timer);assert(!focus.running);
