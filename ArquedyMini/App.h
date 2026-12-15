@@ -18,8 +18,16 @@
 #if ARQ_WEB
 #include <WebServer.h>
 #include <esp_http_client.h>
+#include <esp_tls.h>
+#include <esp_idf_version.h>
+#include <mbedtls/ssl.h>
+#include <mbedtls/x509.h>
+#include <errno.h>
 #include <esp_crt_bundle.h>
 #include "Bulletin.h"
+#ifdef ARQ_API_URL
+#include "Summary.h"
+#endif
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include "Panel.h"
@@ -28,7 +36,8 @@
 namespace ui {
 using namespace arq;
 Adafruit_ST7735 lcd(CS_PIN,DC_PIN,RST_PIN);
-GFXcanvas16 g(128,128);
+#include "IndexedCanvas.h"
+IndexedCanvas g;
 Preferences memory;
 Save state;
 Plus extra;
@@ -84,6 +93,11 @@ void writeSettings(){
 Touch touch;
 enum Screen { FACE, MENU, CLOCK, CHRONO, PORTAL, GAMES, POMODORO, GYM, PAIR, PLAYER, COUNTDOWN, WATER, ALARM, LAPS, OPTIONS, STATUS, COLORS, SIZE_PICK, QUESTS, TROPHIES, STORE, JOURNAL, SHOW, STYLES, DAILY, DIAG, VOL, ENERGY, HIBERNATE, POWER_OFF, LOCAL_WEATHER, FOOTBALL, HEADLINES, COUNT };
 Screen page=FACE;
+enum Shortcut { PET_TAB, FOCUS_TAB, STATUS_TAB, MENU_TAB };
+int tab=PET_TAB;
+int weekdayIndex=-1;
+Tick awardAt=0;
+int awardId=-1;
 const char *items[]={"Olhos","Menu","Relogio","Cronometro","Painel","Jogos","Foco","Treino","Bluetooth","Musica / iOS","Temporizador","Hidratacao","Alarmes","Voltas","Ajustes","Meu pet","Cor dos olhos","Tamanho","Missoes","Conquistas","Acessorios","Diario","Expressoes","Colecao","Semana","Sistema","Volume","Energia","Hibernar","Desligar","Clima","Sao Paulo FC","Noticias"};
 static_assert(sizeof items/sizeof *items==COUNT,"menu");
 int selected=CLOCK, hour=-1, minuteOfHour=0;
@@ -91,7 +105,7 @@ bool dirty=false, wifi=false, saveFailed=false;
 Tick saveAt=0,lastMinute=0,lastInput=0,lastFrame=0,noticed=0,duration=0,clockAt=0,ledAt=0;
 Mood reaction=DRY;
 const char *message="";
-constexpr uint16_t white=0xffff, muted=0x94b2, cyan=0x07ff, pink=0xfab6, gold=0xff03;
+constexpr uint16_t white=0xffff, muted=0x9d37, cyan=0x76fb, pink=0xfab6, gold=0xfe29;
 void notice(const char *s,Mood mood,Tick n,Tick length=2600){
   noticed=n;duration=length;message=s;reaction=mood;
 }
@@ -161,6 +175,7 @@ void action(Event e,Tick n){
   }
   if(e==NONE)return;
   lastInput=n;
+  awardId=-1;
   if(phone::pin>=0){
     if(phone::compare() && (e==A || e==B))phone::answer(e==B);
     return;
@@ -185,8 +200,12 @@ void action(Event e,Tick n){
   }
   if(e==BOTH){if(page==GAMES)game.phase=Arcade::PICK;if(page==OPTIONS)writeSettings();assist.edit=0;page=COLORS;duration=0;return;}
   if(page==FACE){
-    if(e==A){page=MENU;duration=0;}
-    else if(e==B){
+    if(e==A){tab=(tab+1)%4;duration=0;}
+    else if(e==B && tab!=PET_TAB){
+      page=tab==FOCUS_TAB?POMODORO:tab==STATUS_TAB?STATUS:MENU;
+      cursor=0;duration=0;assist.edit=0;assist.index=0;
+      if(page!=MENU)selected=page;
+    }else if(e==B){
       extra.observe(hour);moreDirty=true;
       auto phase=life.mood(pet,hour,focus.running,false);
       bool earned=!touch.rewarded || n-touch.rewardAt>=60000;
@@ -316,7 +335,7 @@ void action(Event e,Tick n){
       else notice("Faltam moedas",DRY,n);
     }
   }else if(page==JOURNAL || page==TROPHIES || page==SHOW || page==STATUS){
-    int total=page==SHOW?int(MOOD_COUNT):page==TROPHIES?8:page==STATUS?2:life.count?life.count:1;
+    int total=page==SHOW?int(MOOD_COUNT):page==TROPHIES?8:page==STATUS?3:life.count?life.count:1;
     if(e==A)cursor=(cursor+1)%total;
     if(e==B)page=MENU;
   }else if(page==CHRONO || page==POMODORO){
@@ -367,15 +386,6 @@ void scroll(const char *s,int y,Tick n){
   for(int i=0;i<20;i++){int j=(pos+i)%(len+4);buf[i]=j<len?s[j]:' ';}
   textLine(buf,y);
 }
-void icons(){
-  if(wifi){g.fillCircle(115,12,1,cyan);
-    for(int r=4;r<=8;r+=4)for(int i=-r/2;i<=r/2;i++)g.drawPixel(115+i,12-r+abs(i)/2,cyan);}
-  if(phone::secure){
-    g.drawFastVLine(97,2,13,0x669f);
-    g.drawLine(97,2,101,6,0x669f);g.drawLine(101,6,93,11,0x669f);
-    g.drawLine(97,14,101,10,0x669f);g.drawLine(101,10,93,5,0x669f);
-  }
-}
 void eyes(Mood m,Tick n){
   portrait.paint(g,m,n,n-acting.began,life,pet.palette,seed,1+pet.xp/100);
 }
@@ -387,8 +397,9 @@ void timerText(Tick t){
   textLine(b,48,white,2);
 }
 #include "Screens.h"
+#include "Dashboard.h"
 void draw(Tick n){
-  g.fillScreen(0);char b[40];
+  g.fillScreen(navy);char b[40];
   auto track=phone::snapshot();
   bool note=n-noticed<duration;
   int code=phone::pin;
@@ -407,8 +418,10 @@ void draw(Tick n){
     int id=assist.first();
     if(id<3)snprintf(b,sizeof b,"%s",extra.notes[id]);
     else snprintf(b,sizeof b,"%s",id==3?"Hora da agua":"Tempo esgotado");
-    textLine(b,14,gold);eyes(SURPRISE,n);
+    textLine(b,4,gold);eyes(SURPRISE,n);
     textLine("A Adiar 5 min",97,cyan);textLine("B Fechar",112);
+  }else if((page==FACE || page==POMODORO) && awardId>=0 && n-awardAt<2800 && !note){
+    trophy(awardId,true);
   }else if(page==FACE){
     Mood base=life.mood(pet,hour,focus.running,track.playing);
     if(temper.angry(n) && !focus.running && !track.playing && !life.sleeping(hour))base=ANGRY;
@@ -417,31 +430,35 @@ void draw(Tick n){
     if(!note && pauseClock.running)current=SLEEPY;
     if(!note && assist.timer.running && !focus.running)current=THINK;
     if(n<1600 && !note)current=n<600?SLEEPY:SURPRISE;
-    eyes(note?reaction:current,n);accent(extra.style);icons();
-    if(!note && track.playing && track.title[0])scroll(track.title,108,n);
-    else if(!note && focus.running){
-      snprintf(b,sizeof b,"Foco %lu min",(unsigned long)((assist.focusLimit()-focus.total+59999)/60000));textLine(b,108,cyan);
-    }else if(!note && rest.running){
-      snprintf(b,sizeof b,"Descanso %lu s",(unsigned long)((assist.restLimit()-rest.total+999)/1000));textLine(b,108,cyan);
-    }
+    dashboard(n,note?reaction:current,note,track.playing?track.title:"");
   }else if(page==MENU){
-    textLine(extra.name,8,cyan);
-    for(int j=-1;j<=1;j++){
-      int k=selected+j;if(k<CLOCK)k=COUNT-1;if(k==COUNT)k=CLOCK;
-      if(!j)g.fillRoundRect(4,50,120,24,6,0x09c8);
-      textLine(items[k],58+j*27,j?muted:white);
-    }
-    textLine("A prox.   B abrir",109,cyan);
+    menuCards();
   }else{
-    if(page!=STORE && page!=GAMES)textLine(items[page],9,cyan);
+    if(page!=STORE && page!=GAMES && page!=POMODORO && page!=CLOCK &&
+       page!=TROPHIES && !(page==STATUS && cursor==0)){
+      bool portraitPage=page==SHOW || page==STYLES || page==COLORS || page==SIZE_PICK;
+      if(!portraitPage)g.fillRoundRect(3,3,122,17,5,cardBlue);
+      const char *title=items[page];
+#if ARQ_WEB
+      if(page==LOCAL_WEATHER){
+#ifdef ARQ_API_URL
+        title="Clima / API";
+#else
+        title="Clima / direto";
+#endif
+      }
+#endif
+      textLine(title,portraitPage?4:8,cyan);
+    }
     switch(page){
       case PORTAL:panelDraw(n);break;
 #if ARQ_WEB
-      case LOCAL_WEATHER:case FOOTBALL:case HEADLINES:online::drawFeed(n);break;
+      case LOCAL_WEATHER:weatherCard(n);break;
+      case FOOTBALL:case HEADLINES:online::drawFeed(n);break;
 #endif
       case GAMES:gameDraw(n);break;
       case STYLES:
-        textLine(styles[cursor],30);eyes(DRY,n);accent(cursor);
+        textLine(styles[cursor],80);eyes(DRY,n);accent(cursor);
         snprintf(b,sizeof b,"B Comprar %d",costs[cursor]);textLine(extra.unlocked&(1<<cursor)?"B Equipar":b,102,gold);break;
       case ENERGY:
         textLine(extra.portable?"Portatil":"Mesa",30,white,2);
@@ -471,21 +488,13 @@ void draw(Tick n){
         snprintf(b,sizeof b,"BLE %d dBm",int(phone::signalDb));textLine(phone::secure?b:"BLE offline",65);
         textLine(saveFailed||moreError||configError?"Erro NVS":"NVS OK",81,gold);
         textLine(extra.portable?"Portatil":"Mesa",100,cyan);break;
-      case CLOCK:
-        textLine(dateText,29,muted);
-        if(hour<0)textLine("Sem hora NTP",52);
-        else{snprintf(b,sizeof b,"%02d:%02d",hour,minuteOfHour);textLine(b,47,white,3);}
-        textLine(wifi?"Wi-Fi conectado":"Wi-Fi offline",88,muted);break;
-      case CHRONO:case POMODORO:{
-        if(page==POMODORO && pauseClock.running){
-          textLine("Pausa automatica",27);timerText(breakLimit-pauseClock.total);
-          textLine("B Pular  B 3s Fim",95);break;
-        }
-        Watch &w=page==CHRONO?watch:focus;
-        if(page==CHRONO && w.running)textLine("A Marca volta",29,muted);
-        timerText(page==CHRONO?w.total:assist.focusLimit()-w.total);
-        textLine(w.running?"B Pausar":"B Iniciar",81,cyan);
-        textLine("Pausado: B 3s zera",105,muted);break;}
+      case CLOCK:clockCard(n);break;
+      case POMODORO:focusCard(n);break;
+      case CHRONO:
+        if(watch.running)textLine("A Marca volta",29,muted);
+        timerText(watch.total);
+        textLine(watch.running?"B Pausar":"B Iniciar",81,cyan);
+        textLine("Pausado: B 3s zera",105,muted);break;
       case GYM:
         snprintf(b,sizeof b,"Serie %d / %lu",sessionSets,(unsigned long)pet.sets);textLine(b,29);
         timerText(assist.restLimit()-rest.total);
@@ -565,7 +574,7 @@ void draw(Tick n){
         textLine("A Prox   B Muda",85);textLine("B 1s Salvar e sair",104,muted);break;}
       case SHOW:
         portrait.paint(g,Mood(cursor),n,n%4600,life,pet.palette,seed,1+pet.xp/100);
-        textLine(expressions[cursor],101,white);textLine("A Prox    B Menu",116,muted);break;
+        g.fillRoundRect(5,83,118,21,5,cardBlue);textLine(expressions[cursor],90,white);textLine("A Prox    B Menu",116,muted);break;
       case STORE:{
         snprintf(b,sizeof b,"%lu moedas",(unsigned long)life.coins);textLine(b,5,gold);
         Life preview=life;preview.gear=cursor;
@@ -576,10 +585,7 @@ void draw(Tick n){
         if(life.count){snprintf(b,sizeof b,"%d de %d",cursor+1,life.count);textLine(b,36,muted);textLine(diaryNames[life.log[cursor]],58,gold);}
         else textLine("Sem eventos",55);
         textLine("A Prox    B Menu",104,muted);break;
-      case TROPHIES:
-        snprintf(b,sizeof b,"%d de 8",cursor+1);textLine(b,32,muted);textLine(badgeNames[cursor],52);
-        textLine(life.badges&(1<<cursor)?"Liberada!":"Bloqueada",74,gold);
-        textLine("A Prox    B Menu",104,muted);break;
+      case TROPHIES:trophy(cursor,false);break;
       case QUESTS:
         if(!synced){textLine("Aguardando hora",45);textLine("Conecte ao Wi-Fi",65,cyan);break;}
         snprintf(b,sizeof b,"Carinhos %d/3",life.affection);textLine(b,32);
@@ -587,7 +593,8 @@ void draw(Tick n){
         textLine(life.done&4?"Foco 1/1":"Foco 0/1",70);
         textLine("+3 moedas / +10 XP",101,gold);break;
       case STATUS:{
-        if(cursor){
+        if(!cursor){productivity();break;}
+        if(cursor==2){
           textLine(life.role(pet),29,gold);
           snprintf(b,sizeof b,"Idade %lu dias",(unsigned long)life.age());textLine(life.day?b:"Idade sem data",46);
           snprintf(b,sizeof b,"Sequencia %lu",(unsigned long)life.streak);textLine(b,61);
@@ -613,7 +620,10 @@ void draw(Tick n){
       default:break;
     }
   }
-  if(note && code<0){g.fillRect(0,103,128,18,0);scroll(message,108,n-noticed);}
+  if(note && code<0){
+    int y=page==FACE?100:105;
+    g.fillRoundRect(2,y,124,14,4,cardBlue);scroll(message,y+3,n-noticed);
+  }
   if(keys.b.down && !keys.chord && (page==CHRONO || page==POMODORO || page==COUNTDOWN || page==PAIR || page==GYM || page==HIBERNATE || page==POWER_OFF)){
     Tick d=n-keys.b.since;
     g.fillRect(0,124,d>=3000?128:d*128/3000,4,gold);
@@ -701,7 +711,7 @@ inline void appTick(){
     wifi=connected;
     time_t t=time(nullptr);struct tm local;
     if(t>1700000000 && localtime_r(&t,&local)){
-      hour=local.tm_hour;minuteOfHour=local.tm_min;
+      hour=local.tm_hour;minuteOfHour=local.tm_min;weekdayIndex=local.tm_wday;
       if(page==FACE && n>5000 && !life.sleeping(hour) && lastCelebrate!=unsigned(local.tm_yday+1)){
         lastCelebrate=local.tm_yday+1;
         if(local.tm_mon==11 && local.tm_mday==25)notice("Feliz Natal!",STAR,n,7000);
@@ -768,7 +778,14 @@ inline void appTick(){
     wasConnected=connected;
     notice(connected?"Oi, iPhone!":"Perdi o sinal",connected?HAPPY:SAD,n);
   }
+  uint8_t previousBadges=life.badges;
   bool badge=life.badgesFor(pet);
+  if(badge && (page==FACE || page==POMODORO)){
+    for(int i=0;i<8;i++)if((life.badges & ~previousBadges)&(1<<i)){awardId=i;break;}
+    awardAt=n;
+  }
+  if(awardId>=0 && n-noticed<duration)awardAt=n;
+  else if(awardId>=0 && n-awardAt>=2800)awardId=-1;
   bool grown=pet.xp/100>oldLevel;
   if(done!=life.done && !finishedFocus)notice("Missao! +3 moedas",PROUD,n);
   if(grown){life.entry(GROW);notice("Subi de nivel!",STAR,n);}

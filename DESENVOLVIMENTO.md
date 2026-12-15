@@ -74,3 +74,22 @@ Revise `git status --short` e `git diff --cached`. Confira se há credenciais no
 [RadioPolicy.h](ArquedyMini/RadioPolicy.h) define os perfis e intervalos. [Phone.h](ArquedyMini/Phone.h) instala um observador GAP e conserva o processamento padrão do NimBLE-Arduino. O perfil Arq Avisos segue a sequência de solicitação de segurança ao conectar do [exemplo ANCS da Espressif](https://github.com/espressif/esp-idf/tree/master/examples/bluetooth/nimble/ble_ancs). Implementação própria para Arduino, com nome na resposta de varredura e solicitação ANCS no anúncio principal. O último perfil autenticado fica na chave bleMode. A presença de vínculo é verificada antes de reabrir o perfil. Os callbacks não escrevem na flash.
 
 Na placa, compare os três perfis com e sem Wi-Fi, a troca de perfil desconectado, a retomada após reset e a saída do modo Portátil. Confirme música, avisos opcionais e atualização das consultas ao sair da tela de diagnóstico. Não publique dados de pareamento nos relatórios.
+
+## Memória do display e consultas online
+
+O IndexedCanvas mantém um índice por pixel e expande cada trecho alterado para RGB565 na saída. A paleta de 256 cores é compartilhada pelas telas e mantém os índices estáveis entre quadros. Ao acrescentar cores, mantenha o total do firmware dentro desse limite.
+
+Cada quadro ocupa 16.384 bytes, além da paleta compartilhada de 512 bytes e dos controles. A linha de conversão usa 256 bytes na pilha. O quadro anterior é opcional e pode ser liberado antes das consultas. A economia nessa situação é de aproximadamente 15,5 KiB.
+
+Em Clima, leia a mensagem junto com o valor. “RAM livre” informa os bytes livres antes de criar a tarefa. “Bloco RAM” informa o maior bloco disponível. A linha RAM mostra os dois valores ao vivo em KiB. Os limites continuam em 67.000 e 18.000 bytes, respectivamente. Para validar na placa, repita o teste com o mesmo perfil Bluetooth e confira também os jogos e as notícias.
+
+## Diagnóstico de abertura HTTPS
+
+O código 28674 (0x7002) indica que o cliente HTTP não conseguiu abrir a conexão. Nessa etapa ainda não há resposta HTTP. O display mostra o detalhe de transporte quando disponível. “Pre TLS” indica a memória livre e o maior bloco contíguo, em KiB, logo antes da abertura. Essa medida inclui a tarefa e o cliente HTTP, mas não o pico da negociação.
+
+- Falha DNS ou Conexão TCP — compare o resultado em outra rede com internet.
+- Certificado TLS — confira a data completa e a hora no relógio. A validação de certificados continua ativa.
+- RAM no HTTPS — registre o valor e os dois números de “Pre TLS”.
+- Tempo esgotado, Negociação TLS ou Abrir HTTPS — registre a mensagem e o valor exato para identificar a etapa.
+
+O limite para abrir a conexão é de 12 segundos. A leitura volta ao prazo de 5,5 segundos. O leitor de dados só é alocado depois da resposta HTTP 200.
