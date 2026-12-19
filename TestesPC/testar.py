@@ -39,10 +39,11 @@ with tempfile.TemporaryDirectory() as tmp:
     sync = work / "AgendaSync.h"
     source = sync.read_text(encoding="utf-8")
     sync.write_text(source[:source.index("bool exchange()")] + source[source.index("void accept("):], encoding="utf-8")
-    for name in ("https", "radio", "power", "check", "net", "feeds", "agenda", "sync", "persona", "light"):
+    for name in ("https", "radio", "power", "check", "net", "feeds", "agenda", "sync", "persona", "light", "callbacks"):
         if shutil.which("cl"):
             cmd = ["cl", "/nologo", "/EHsc", "/std:c++17", "/I.", name + ".cpp"]
         else:
-            cmd = ["g++", "-std=c++17", "-I.", name + ".cpp", "-o", name + ".exe"]
+            # Mirror the ESP32 recipe, including an older core default.
+            cmd = ["g++", "-std=gnu++11", "@build_opt.h", "-I.", name + ".cpp", "-o", name + ".exe"]
         subprocess.run(cmd, cwd=work, check=True)
         subprocess.run([str(work / (name + ".exe"))], cwd=work, check=True)

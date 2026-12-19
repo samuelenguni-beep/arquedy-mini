@@ -194,7 +194,7 @@ Nas telas online, A avança e B atualiza. Para receber previsões regulares, man
 
 ## Primeira gravação
 
-1. Baixe o projeto em **Code → Download ZIP**, extraia a pasta inteira e abra [ArquedyMini.ino](ArquedyMini/ArquedyMini.ino) no Arduino IDE. Mantenha os arquivos da pasta juntos.
+1. Baixe o projeto em **Code → Download ZIP**, extraia a pasta inteira e abra [ArquedyMini.ino](ArquedyMini/ArquedyMini.ino) no Arduino IDE. Mantenha os arquivos da pasta juntos, inclusive `build_opt.h`. Esse arquivo seleciona GNU C++17 para o sketch e as bibliotecas, inclusive a função `constexpr` da NimBLE. Se a IDE ainda indicar erro em `hexToByte`, confira se abriu o novo sketch e se a placa usa o pacote da Espressif indicado abaixo.
 2. No gerenciador de placas, instale **esp32 by Espressif Systems**. A referência usada na análise de código é a versão **3.3.10**. No gerenciador de bibliotecas, instale **Adafruit GFX Library**, **Adafruit ST7735 and ST7789 Library**, **Adafruit BusIO** e **NimBLE-Arduino 2.6.0** de h2zero.
 3. Selecione a placa ESP32-C3 correspondente ao módulo e a porta USB. Confira flash, partições e [pinagem](ArquedyMini/Config.h). Use **Verificar** antes de **Carregar**. Em atualizações, preserve o esquema de partições e mantenha a opção de apagar toda a flash desativada.
 4. No rosto, use **A** até destacar **MENU** e confirme com **B**. Use **A** para avançar e **B** para selecionar. Segure **A** por cerca de um segundo para voltar ao rosto.
