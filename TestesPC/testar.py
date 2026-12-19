@@ -36,7 +36,10 @@ with tempfile.TemporaryDirectory() as tmp:
     source = source.replace("// ONLINE_REPORT", online[online.index("struct Report {"):online.index("Report pendingReport")])
     source = source.replace("// ONLINE_ERROR", online[online.index("struct OpenError {"):online.index("#if ESP_IDF_VERSION")])
     https.write_text(source, encoding="utf-8")
-    for name in ("https", "radio", "power", "check", "net", "feeds"):
+    sync = work / "AgendaSync.h"
+    source = sync.read_text(encoding="utf-8")
+    sync.write_text(source[:source.index("bool exchange()")] + source[source.index("void accept("):], encoding="utf-8")
+    for name in ("https", "radio", "power", "check", "net", "feeds", "agenda", "sync", "persona", "light"):
         if shutil.which("cl"):
             cmd = ["cl", "/nologo", "/EHsc", "/std:c++17", "/I.", name + ".cpp"]
         else:

@@ -8,6 +8,27 @@ Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jo
 
 **Teste na placa em 14/12/2026** — O responsável pelo projeto confirmou o funcionamento do [firmware 99c96c9](https://github.com/samuelenguni-beep/arquedy-mini/commit/99c96c910cb37a2462319ccd6bccc32f19e57408) com a API hospedada em Ubuntu, Docker Compose e Cloudflare Tunnel. Veja [como reproduzir a instalação](api/README.md#cloudflare-tunnel) e [como testar o resumo](api/README.md#teste-externo).
 
+## Novidades do C3
+
+Antes de atualizar, exporte o progresso em **Painel → Dados** e guarde o seu `Private.h`. Mantenha o esquema de partições e preserve a flash. O firmware lê o backup anterior ARQ9 e exporta ARQ2 com a personalidade. A agenda e os ajustes de tela ficam separados do backup.
+
+**Atalho de brilho** — no rosto, segure B por 3 s e solte para abrir Energia. Segure B por 1 s e solte para abrir Tela. Também dá para entrar por **Menu → Tela**. A avança entre os campos, B altera e A por 1 s volta ao rosto.
+
+| Campo | Opções |
+|---|---|
+| Brilho | 10 a 100% em passos de 10%. Depois de 100%, volta a 10%. |
+| Apagar em | 30, 60, 120 ou 300 segundos |
+| Automático | Reduz o brilho à metade na metade do prazo e apaga ao final. Desative para manter o brilho fixo. |
+
+A configuração inicial usa 100%, 300 s e automático ligado. A placa grava as mudanças na memória local. O primeiro aperto com a tela apagada só desperta, mesmo ao segurar ou apertar os dois botões. Solte antes de dar o próximo comando. As contagens continuam. Jogos em andamento e alertas que exigem resposta mantêm a tela acesa. **Hibernar** interrompe o processamento e desliga o GPIO de iluminação até o despertar programado ou reinício.
+
+### Vida e agenda
+
+- Em **Menu → Casa**, A troca de ambiente e B volta ao pet. **Personalidade** mostra a fase, cinco traços e a meta mensal. **Carta** abre a mensagem do dia. B volta ao pet nas duas telas. O asterisco no rosto indica carta nova.
+- Em **Painel → Vida**, consulte os traços, as medalhas e o diagnóstico. Configure até quatro regras de reação. O pet aprende com carinhos, vitórias, tarefas e focos. A carta local usa a data sincronizada e o histórico de atividade.
+- Em **Painel → Rotina**, cadastre até 12 tarefas com prioridade, dias da semana, aviso prévio e indicação visual. Confira o horário de Brasília. No C3, **Menu → Tarefas** mostra a lista. A avança e B volta ao menu. Quando vencer, A adia 5 minutos e B conclui. O histórico guarda as últimas dez conclusões.
+- Para sincronizar com a VPS, use o [serviço compatível do S3](https://github.com/samuelenguni-beep/arquedy-mini-s3/blob/main/VIDA.md) e preencha apenas os pares desejados de URL e token em `Private.h`. O serviço de resumo deste repositório, sozinho, não oferece essas rotas. Agenda envia títulos e horários. Vida envia o identificador do pet e contagens diárias. Mantenha as chaves separadas. Sem essas opções, a agenda, as cartas locais e a personalidade continuam funcionando. No modo Portátil, a sincronização aguarda a conexão.
+
 ## Interface
 
 O início mostra a hora e a temperatura externa da cidade configurada. A aba PET mostra o nível e o XP. Toque em A para ver a contagem em FOCO, a meta diária em STATUS ou a opção selecionada em MENU. A meta diária considera os minutos de sessões concluídas. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
@@ -195,9 +216,10 @@ O painel usa HTTP local. Use uma rede de confiança e não exponha a porta à in
 | TFT CS / DC / RST | GPIO 2 / 0 / 5 |
 | TFT MOSI / SCK | GPIO 4 / 3 |
 | Botão A / B | GPIO 8 / 10, ativos em nível baixo, pull-up interno |
+| Luz de fundo | PWM no GPIO 6 |
 | LED de aviso | GPIO 11 no modelo de referência. Desative `ARQ_LED` se sua placa for diferente |
 
-A iluminação do modelo de referência está ligada diretamente à alimentação. O modo portátil reduz a frequência de atualização da tela e ativa a economia do Wi-Fi. A autonomia ainda não foi medida.
+O PWM assume nível alto para acender. Se a sua placa funcionar ao contrário, defina `#define ARQ_BACKLIGHT_ACTIVE_LOW 1` no arquivo local `Private.h`. O modo portátil reduz a frequência de atualização da tela e ativa a economia do Wi-Fi. A autonomia ainda não foi medida.
 
 ## Recursos
 

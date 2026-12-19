@@ -3,6 +3,7 @@
 #include <WiFi.h>
 #include <Preferences.h>
 #include <Adafruit_GFX.h>
+#include "Config.h"
 #include <Adafruit_ST7735.h>
 #include <SPI.h>
 #include <time.h>
@@ -13,6 +14,7 @@
 #include <driver/gpio.h>
 #include <esp_sntp.h>
 #endif
+#include "Persona.h"
 #include "Face.h"
 #include "Arcade.h"
 #if ARQ_WEB
@@ -60,7 +62,6 @@ const char *styles[]={"Original","Bigode","Tiara","Diamante"};
 const int costs[]={0,8,15,24};
 Life &life=state.life;
 Acting acting;
-Temper temper;
 Portrait portrait;
 int cursor=0;
 bool wasConnected=false, synced=false, clearing=false;
@@ -74,6 +75,8 @@ Assistant assist;
 Settings &cfg=assist.cfg;
 char dateText[20]="Sem data";
 bool nv=false,configError=false;
+#include "PersonaStore.h"
+#include "Agenda.h"
 void readSettings(){
   Settings x,y;
   if(memory.getBytesLength("auxA")==sizeof x)memory.getBytes("auxA",&x,sizeof x);
@@ -91,14 +94,14 @@ void writeSettings(){
   if(!configError){cfg=next;assist.changed=false;}
 }
 Touch touch;
-enum Screen { FACE, MENU, CLOCK, CHRONO, PORTAL, GAMES, POMODORO, GYM, PAIR, PLAYER, COUNTDOWN, WATER, ALARM, LAPS, OPTIONS, STATUS, COLORS, SIZE_PICK, QUESTS, TROPHIES, STORE, JOURNAL, SHOW, STYLES, DAILY, DIAG, VOL, ENERGY, HIBERNATE, POWER_OFF, LOCAL_WEATHER, FOOTBALL, HEADLINES, COUNT };
+enum Screen { FACE, MENU, CLOCK, CHRONO, PORTAL, GAMES, POMODORO, GYM, PAIR, PLAYER, COUNTDOWN, WATER, ALARM, LAPS, OPTIONS, STATUS, COLORS, SIZE_PICK, QUESTS, TROPHIES, STORE, JOURNAL, SHOW, STYLES, DAILY, DIAG, VOL, ENERGY, HIBERNATE, POWER_OFF, LOCAL_WEATHER, FOOTBALL, HEADLINES, DISPLAY_PREFS, TASK_LIST, PET_HOUSE, PET_PROFILE, PET_MAIL, COUNT };
 Screen page=FACE;
 enum Shortcut { PET_TAB, FOCUS_TAB, STATUS_TAB, MENU_TAB };
 int tab=PET_TAB;
 int weekdayIndex=-1;
 Tick awardAt=0;
 int awardId=-1;
-const char *items[]={"Olhos","Menu","Relogio","Cronometro","Painel","Jogos","Foco","Treino","Bluetooth","Musica / iOS","Temporizador","Hidratacao","Alarmes","Voltas","Ajustes","Meu pet","Cor dos olhos","Tamanho","Missoes","Conquistas","Acessorios","Diario","Expressoes","Colecao","Semana","Sistema","Volume","Energia","Hibernar","Desligar","Clima","Sao Paulo FC","Noticias"};
+const char *items[]={"Olhos","Menu","Relogio","Cronometro","Painel","Jogos","Foco","Treino","Bluetooth","Musica / iOS","Temporizador","Hidratacao","Alarmes","Voltas","Ajustes","Meu pet","Cor dos olhos","Tamanho","Missoes","Conquistas","Acessorios","Diario","Expressoes","Colecao","Semana","Sistema","Volume","Energia","Hibernar","Desligar","Clima","Sao Paulo FC","Noticias","Tela","Tarefas","Casa","Personalidade","Carta"};
 static_assert(sizeof items/sizeof *items==COUNT,"menu");
 int selected=CLOCK, hour=-1, minuteOfHour=0;
 bool dirty=false, wifi=false, saveFailed=false;
@@ -106,12 +109,15 @@ Tick saveAt=0,lastMinute=0,lastInput=0,lastFrame=0,noticed=0,duration=0,clockAt=
 Mood reaction=DRY;
 const char *message="";
 constexpr uint16_t white=0xffff, muted=0x9d37, cyan=0x76fb, pink=0xfab6, gold=0xfe29;
+#include "Backlight.h"
 void notice(const char *s,Mood mood,Tick n,Tick length=2600){
   noticed=n;duration=length;message=s;reaction=mood;
 }
 void load(){
   nv=memory.begin("arquedy",false);
   if(!nv){saveFailed=true;return;}
+  loadPersona();
+  loadAgenda();
   readSettings();
   Plus x1,x2;
   if(memory.getBytesLength("plus1")==sizeof x1)memory.getBytes("plus1",&x1,sizeof x1);
@@ -128,7 +134,7 @@ void load(){
   dirty=migrate(state,a,b);
 }
 void commit(Tick n){
-  saveAt=n;writeSettings();
+  saveAt=n;writeSettings();savePersona();
   if(nv && moreDirty){
     Plus next=extra,check;next.seq++;next.crc=next.sum();const char *k=next.seq%2?"plus1":"plus2";
     moreError=memory.putBytes(k,&next,sizeof next)!=sizeof next ||
@@ -144,7 +150,7 @@ void commit(Tick n){
   if(!saveFailed){state=r;dirty=false;}
 }
 void bell(const char *s,Tick n){
-  notice(s,HAPPY,n,5500);
+  screen.wake(n);notice(s,HAPPY,n,5500);
 #if ARQ_LED
   digitalWrite(11,HIGH);ledAt=n;
 #endif
@@ -164,13 +170,17 @@ void gameAction(Tick n,Event e){
   }else{
     game.tick(n,dice(),e);
     if(game.phase==Arcade::RESULT){
+      if(game.won){
+        Persona::advance(persona.days[0].wins);
+        persona.change(PLAYFUL,1);persona.score(1);personaDirty=true;
+      }
       gotPrize=extra.pay(game,pet,life.coins);moreDirty=dirty=true;
       if(game.record || gotPrize)commit(n);
     }
   }
 }
 void action(Event e,Tick n){
-  if(page==GAMES && !clearing && phone::pin<0 && !assist.pending && (e==A||e==B||e==NONE)){
+  if(page==GAMES && !clearing && phone::pin<0 && !assist.pending && !taskDue && (e==A||e==B||e==NONE)){
     gameAction(n,e);return;
   }
   if(e==NONE)return;
@@ -188,6 +198,26 @@ void action(Event e,Tick n){
   if(assist.pending){
     if(e==A || e==B)assist.ack(e==A,n);
     return;
+  }
+  if(taskDue){
+    if(e==A || e==B){
+      Agenda next=agenda;
+      if(!next.resolve(0,e==A,time(nullptr)) || !saveAgenda(next))
+        notice("Erro ao salvar",SAD,n);
+      else {
+        if(e==B){Persona::advance(persona.days[0].tasks);persona.score(2);personaDirty=true;}
+        duration=0;
+      }
+    }
+    return;
+  }
+  if(visit!=HOME_FACE){
+    if(e==A && visit==HOUSE){
+      persona.room=(persona.room+1)%4;
+      persona.change(CURIOSITY,1);personaDirty=true;
+    }
+    if(e==B || e==BACK || e==BOTH)visit=HOME_FACE;
+    if(e!=BOTH)return;
   }
   if(e==BACK){
     duration=0;
@@ -208,10 +238,11 @@ void action(Event e,Tick n){
     }else if(e==B){
       extra.observe(hour);moreDirty=true;
       auto phase=life.mood(pet,hour,focus.running,false);
-      bool earned=!touch.rewarded || n-touch.rewardAt>=60000;
+      bool eligible=!touch.rewarded || n-touch.rewardAt>=60000;
       Mood m=touch.pet(pet,n,life.dailyXP<10);
+      bool earned=eligible && m!=ANNOYED;
       if(life.patience<15)m=ANNOYED;
-      if(m==ANNOYED)temper.provoke(n,dice());
+      persona.pat(m==ANNOYED,m==SWEET,earned);personaDirty=true;
       life.pat(pet,earned,m==ANNOYED);dirty=true;
       if(n-lastPet>3600000 && m!=ANNOYED){life.entry(RETURNED);notice("Lembrou de mim?",SWEET,n);}
       else if(phase==ASLEEP)notice("Serio? A essa hora?",ANNOYED,n);
@@ -223,6 +254,11 @@ void action(Event e,Tick n){
     if(e==A)selected=selected+1==COUNT?CLOCK:selected+1;
     if(e==B){
       page=Screen(selected);cursor=0;duration=0;
+      if(page>=PET_HOUSE && page<=PET_MAIL){
+        visit=page==PET_HOUSE?HOUSE:page==PET_PROFILE?PROFILE:MAIL;
+        if(visit==MAIL && persona.unread){persona.unread=0;personaDirty=true;}
+        page=FACE;tab=PET_TAB;
+      }
       if(page==PLAYER && !phone::enabled)page=PAIR;
       assist.edit=0;assist.index=0;
       if(page==STORE)cursor=life.gear;
@@ -233,7 +269,20 @@ void action(Event e,Tick n){
   }else if(page>=LOCAL_WEATHER && page<=HEADLINES){online::actionFeed(e,n);
 #endif
   }else if(page==PORTAL){panelAction(e,n);
+  }else if(page==TASK_LIST){
+    if(e==A && agenda.count)cursor=(cursor+1)%agenda.count;
+    if(e==B)page=MENU;
+  }else if(page==DISPLAY_PREFS){
+    if(e==A)cursor=(cursor+1)%3;
+    if(e==B){
+      if(cursor==0)screen.brightness=screen.brightness%100+10;
+      if(cursor==1)screen.nextTimeout();
+      if(cursor==2)screen.automatic=!screen.automatic;
+      screen.wake(n);
+      if(!screen.save())notice("Erro ao salvar",SAD,n);
+    }
   }else if(page==ENERGY){
+    if(e==HOLD){page=DISPLAY_PREFS;cursor=0;}
     if(e==A){page=HIBERNATE;cursor=0;}
     if(e==B){
       extra.portable=!extra.portable;moreDirty=true;commit(n);
@@ -396,6 +445,17 @@ void timerText(Tick t){
   snprintf(b,sizeof b,"%02u:%02u:%02u",sec/3600,sec/60%60,sec%60);
   textLine(b,48,white,2);
 }
+void taskCard(int i){
+  const auto &task=agenda.items[i];
+  time_t stamp=task.due;
+  struct tm local={};localtime_r(&stamp,&local);
+  char line[24];
+  strftime(line,sizeof line,"%d/%m/%Y  %H:%M",&local);
+  textLine(line,36,cyan);
+  snprintf(line,sizeof line,"%.20s",task.title);
+  textLine(line,56);
+  if(strlen(task.title)>20)textLine(task.title+20,70);
+}
 #include "Screens.h"
 #include "Dashboard.h"
 void draw(Tick n){
@@ -420,16 +480,26 @@ void draw(Tick n){
     else snprintf(b,sizeof b,"%s",id==3?"Hora da agua":"Tempo esgotado");
     textLine(b,4,gold);eyes(SURPRISE,n);
     textLine("A Adiar 5 min",97,cyan);textLine("B Fechar",112);
+  }else if(taskDue){
+    note=note && !strcmp(message,"Erro ao salvar");
+    auto &first=agenda.items[0];
+    textLine(time(nullptr)>=first.due+60?"ATRASADA":"TAREFA",5,gold,2);
+    textLine(first.priority==2?"Prioridade alta":first.priority?"Prioridade normal":"Prioridade baixa",24,cyan);
+    taskCard(0);
+    textLine("A Adiar 5 min",91,cyan);textLine("B Concluir",108);
   }else if((page==FACE || page==POMODORO) && awardId>=0 && n-awardAt<2800 && !note){
     trophy(awardId,true);
   }else if(page==FACE){
     Mood base=life.mood(pet,hour,focus.running,track.playing);
-    if(temper.angry(n) && !focus.running && !track.playing && !life.sleeping(hour))base=ANGRY;
+    if(!focus.running && !track.playing && !life.sleeping(hour))base=persona.emotion(base);
     Mood current=acting.run(base,n,dice());
     if(!note && rest.running)current=SWEAT;
     if(!note && pauseClock.running)current=SLEEPY;
     if(!note && assist.timer.running && !focus.running)current=THINK;
     if(n<1600 && !note)current=n<600?SLEEPY:SURPRISE;
+    if(screen.automatic && n-screen.last>=30000 && !focus.running && !note && !track.playing &&
+       !assist.timer.running && !rest.running && !pauseClock.running && !life.sleeping(hour))
+      current=n-screen.last>=180000?ASLEEP:SLEEPY;
     dashboard(n,note?reaction:current,note,track.playing?track.title:"");
   }else if(page==MENU){
     menuCards();
@@ -460,10 +530,31 @@ void draw(Tick n){
       case STYLES:
         textLine(styles[cursor],80);eyes(DRY,n);accent(cursor);
         snprintf(b,sizeof b,"B Comprar %d",costs[cursor]);textLine(extra.unlocked&(1<<cursor)?"B Equipar":b,102,gold);break;
+      case TASK_LIST:
+        if(!agenda.count){
+          textLine(agendaError?"Erro de leitura":"Sem tarefas",45,gold);
+          textLine("Painel > Rotina",78,cyan);
+        }else{
+          if(cursor>=agenda.count)cursor=0;
+          taskCard(cursor);
+          snprintf(b,sizeof b,"Tarefa %d de %d",cursor+1,agenda.count);
+          textLine(b,89,gold);
+          textLine(hour<0?"Ajuste o relogio":"A Prox    B Menu",108,cyan);
+        }
+        break;
+      case DISPLAY_PREFS:
+        snprintf(b,sizeof b,"Brilho %u%%",unsigned(screen.brightness));
+        textLine(b,29,cursor==0?cyan:white);
+        g.fillRoundRect(14,42,100,5,2,cardBlue);
+        g.fillRoundRect(14,42,screen.brightness,5,2,gold);
+        snprintf(b,sizeof b,"Apagar em %u s",unsigned(screen.timeout));
+        textLine(b,57,cursor==1?cyan:white);
+        textLine(screen.automatic?"Automatico: sim":"Automatico: nao",74,cursor==2?cyan:white);
+        textLine("A Prox    B Muda",91,muted);break;
       case ENERGY:
         textLine(extra.portable?"Portatil":"Mesa",30,white,2);
         textLine("B Trocar modo",61,cyan);
-        textLine("A Hibernar",78);textLine("A 1s Voltar",94,muted);break;
+        textLine("A Hibernar",78);textLine("B 1s Tela",94,muted);break;
       case HIBERNATE:
         snprintf(b,sizeof b,"%u min",naps[cursor]);textLine(b,28,white,2);
         textLine("A Mudar tempo",51);textLine("B Ir a Desligar",65);
@@ -486,7 +577,7 @@ void draw(Tick n){
         snprintf(b,sizeof b,"Flash %lu MB",(unsigned long)ESP.getFlashChipSize()/1048576);textLine(b,49);
 #endif
         snprintf(b,sizeof b,"BLE %d dBm",int(phone::signalDb));textLine(phone::secure?b:"BLE offline",65);
-        textLine(saveFailed||moreError||configError?"Erro NVS":"NVS OK",81,gold);
+        textLine(saveFailed||moreError||configError||personaError||agendaError?"Erro NVS":"NVS OK",81,gold);
         textLine(extra.portable?"Portatil":"Mesa",100,cyan);break;
       case CLOCK:clockCard(n);break;
       case POMODORO:focusCard(n);break;
@@ -633,6 +724,11 @@ void draw(Tick n){
 }
 inline void appBegin(){
   using namespace ui;
+#ifdef ARDUINO_ARCH_ESP32
+  gpio_deep_sleep_hold_dis();
+  gpio_hold_dis(gpio_num_t(BACKLIGHT_PIN));
+#endif
+  screen.wake(millis());
   pinMode(KEY_A,INPUT_PULLUP);pinMode(KEY_B,INPUT_PULLUP);
 #if ARQ_LED
   pinMode(11,OUTPUT);digitalWrite(11,LOW);
@@ -640,7 +736,7 @@ inline void appBegin(){
   SPI.begin(CLK_PIN,-1,MOSI_PIN,CS_PIN);
   lcd.initR(INITR_144GREENTAB);lcd.setRotation(0);lcd.fillScreen(0);
   if(!g.getBuffer()){lcd.print("Sem RAM");return;}
-  g.setTextWrap(false);load();
+  g.setTextWrap(false);load();screen.begin(millis());
 #if ARQ_WEB
   setenv("TZ","BRT3",1);tzset();setupPortal();
   radioOnly=!digitalRead(KEY_B);
@@ -683,7 +779,7 @@ inline void appTick(){
 #endif
   networkTick(n);n=millis();online::tick(n);
 #endif
-  if(page==GAMES && (assist.pending || phone::pin>=0))game.pause(n-gameTick);
+  if(page==GAMES && (taskDue || assist.pending || phone::pin>=0))game.pause(n-gameTick);
   gameTick=n;
   training.update(n);pauseClock.update(n);
   if(pauseClock.finished(breakLimit)){if(!focus.running)focus.toggle(n);bell("Hora de focar",n);}
@@ -691,16 +787,23 @@ inline void appTick(){
   uint32_t oldLevel=pet.xp/100;uint8_t done=life.done;
   bool finishedFocus=focus.finished(assist.focusLimit());
   if(finishedFocus){
+    persona.study(hour);personaDirty=true;
     extra.history[0].focusMin+=workLengths[cfg.work];extra.weekPoints+=2;moreDirty=true;
     if(extra.autoCycle){cycle++;breakLimit=cycle%4?300000:900000;pauseClock.toggle(n);}
     life.study(pet);dirty=true;bell("Foco feito! +25 XP",n);
   }
   if(rest.finished(assist.restLimit()))bell("Bora, sem moleza!",n);
 #if ARQ_LED
-  if(assist.pending)digitalWrite(11,(n/500)%2?HIGH:LOW);
+  if(taskDue && agenda.items[0].tune<2)
+    digitalWrite(11,(n/(agenda.items[0].tune?150:500))%2?HIGH:LOW);
+  else if(assist.pending)digitalWrite(11,(n/500)%2?HIGH:LOW);
   else if(n-ledAt>900)digitalWrite(11,LOW);
 #endif
   if(n-clockAt>=1000){
+#if ARQ_WEB
+    unsigned heapNow=ESP.getFreeHeap();
+    if(heapNow<minHeap)minHeap=heapNow;
+#endif
     int rssi=phone::signalDb;
     if(phone::secure && rssi<-5 && rssi>-56 && !closeBy){
       closeBy=true;if(page==FACE && n-noticed>=duration)notice("Chegou pertinho!",SWEET,n);
@@ -710,7 +813,9 @@ inline void appTick(){
     if(connected && !wifi)configTime(UTC_OFFSET,0,"pool.ntp.org","time.google.com");
     wifi=connected;
     time_t t=time(nullptr);struct tm local;
+    taskDue=agenda.due(t);
     if(t>1700000000 && localtime_r(&t,&local)){
+      if(persona.date(uint32_t((t+UTC_OFFSET)/86400),uint32_t(local.tm_year*12+local.tm_mon)))personaDirty=true;
       hour=local.tm_hour;minuteOfHour=local.tm_min;weekdayIndex=local.tm_wday;
       if(page==FACE && n>5000 && !life.sleeping(hour) && lastCelebrate!=unsigned(local.tm_yday+1)){
         lastCelebrate=local.tm_yday+1;
@@ -723,8 +828,21 @@ inline void appTick(){
       if(extra.history[0].day!=uint32_t((t+UTC_OFFSET)/86400)){
         extra.date(uint32_t((t+UTC_OFFSET)/86400));moreDirty=true;
       }
+      if(!taskDue && !assist.pending && phone::pin<0 && !clearing){
+        static Tick retryAt=0;
+        int i=agenda.early(t);
+        if(i>=0 && (!retryAt || n-retryAt>=60000)){
+          Agenda next=agenda;next.items[i].warned=true;
+          if(saveAgenda(next)){
+            static char reminder[48];
+            snprintf(reminder,sizeof reminder,"%ld min: %.39s",long((agenda.items[i].due-t+59)/60),agenda.items[i].title);
+            screen.wake(n);notice(reminder,THINK,n,8000);
+          }else retryAt=n;
+        }
+      }
       assist.date(uint32_t((t+UTC_OFFSET)/86400),hour*60+minuteOfHour);
       if(!synced && life.lastSeen && t>life.lastSeen+28800){
+        awayHours=(t-life.lastSeen)/3600;returnedAt=n;
         life.entry(RETURNED);notice("Olha quem voltou!",SWEET,n);
       }
       synced=true;
@@ -732,12 +850,14 @@ inline void appTick(){
       life.lastSeen=uint32_t(t);
     }
   }
+  personaTick(n);
   if(n-lastMinute>=60000){
     lastMinute+=60000;
     bool sleep=life.sleeping(hour);
+    persona.minute(sleep || focus.running || rest.running);personaDirty=true;
     pet.minute(focus.running,sleep);
     life.minute(pet,focus.running || rest.running,sleep,dice(),extra.sarcasm);dirty=true;
-    if(page==FACE && !sleep && !focus.running && !phone::snapshot().playing &&
+    if(page==FACE && visit==HOME_FACE && !sleep && !focus.running && !phone::snapshot().playing &&
         n-speechAt>=300000 && n-noticed>=duration && dice()%3==0){
       auto m=life.mood(pet,hour,false,false);
       notice(life.say(m,dice()),m,n,3600);speechAt=n;
@@ -753,7 +873,10 @@ inline void appTick(){
   if(bonus){life.coins+=bonus;moreDirty=dirty=true;notice("Bonus semanal!",STAR,n);}
   uint8_t unlock=(extra.wins>=1)|((extra.wins>=25)<<1)|((extra.history[0].focusMin>=extra.goal)<<2)|((extra.unlocked==15)<<3);
   if(unlock&~extra.badges){extra.badges|=unlock;life.coins+=2;dirty=moreDirty=true;}
-  action(keys.read(!digitalRead(KEY_A),!digitalRead(KEY_B),n),n);
+  bool alert=taskDue || assist.pending || phone::pin>=0 || clearing;
+  bool playing=page==GAMES && game.phase==Arcade::PLAY;
+  Event event=screen.read(!digitalRead(KEY_A),!digitalRead(KEY_B),n,alert || playing);
+  action(event,n);
 #if ARQ_BLE
   phone::inMenu=page==PAIR;
   if(page!=PAIR)queued=radio::OFF;
@@ -795,7 +918,18 @@ inline void appTick(){
   if(ending){finishPower(n);return;}
   if(clearing && n-lastInput>12000)clearing=false;
   if(page==MENU && n-lastInput>=18000)page=FACE;
-  if(n-lastFrame>=((page==FACE && !assist.pending && phone::pin<0)?(life.sleeping(hour)?200u:extra.portable?100u:50u):40u)){lastFrame=n;draw(n);}
+  if(!screen.level){
+    conserve(n);delay(10);return;
+  }
+  bool onFace=page==FACE && !assist.pending && !taskDue && phone::pin<0;
+  Tick interval=onFace?(life.sleeping(hour)?200u:extra.portable?100u:50u):40u;
+  if(onFace && screen.automatic && n-screen.last>=30000 && interval<170)interval=170;
+  if(n-lastFrame>=interval){
+    lastFrame=n;
+    Tick start=millis();draw(n);
+    Tick cost=millis()-start;
+    if(cost>slowestFrame)slowestFrame=cost;
+  }
   conserve(n);
   delay(1);
 }
