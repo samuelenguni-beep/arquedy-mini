@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sync = work / "AgendaSync.h"
     source = sync.read_text(encoding="utf-8")
     sync.write_text(source[:source.index("bool exchange()")] + source[source.index("void accept("):], encoding="utf-8")
-    for name in ("https", "radio", "power", "check", "net", "feeds", "agenda", "sync", "persona", "light", "callbacks"):
+    for name in ("https", "radio", "power", "check", "net", "feeds", "agenda", "sync", "persona", "light", "callbacks", "boot"):
         if shutil.which("cl"):
             cmd = ["cl", "/nologo", "/EHsc", "/std:c++17", "/I.", name + ".cpp"]
         else:

@@ -192,6 +192,14 @@ Na seleção, **A** troca de jogo e **B** inicia. No resultado, **A** volta à l
 
 Nas telas online, A avança e B atualiza. Para receber previsões regulares, mantenha o modo Mesa. Consulte [fontes, privacidade, intervalos e testes](LEIA-ME.md). O uso simultâneo de BLE e HTTPS ainda precisa de teste físico.
 
+## Diagnóstico de reinícios no C3
+
+Se o aparelho reiniciar repetidamente, mantenha **B** pressionado desde a partida até aparecer **MODO LOCAL**. Solte B. Um toque em A ou B fecha o aviso. Se soltar antes de três segundos durante a inicialização, continua disponível o atalho para a tela de Bluetooth.
+
+O firmware também tenta iniciar em modo local após panic, watchdog, queda de tensão detectada ou reinício por software inesperado no primeiro minuto. Nesse modo, Wi-Fi e BLE não iniciam automaticamente. Os dados e perfis salvos permanecem na placa. Aguarde um minuto e teste primeiro **Menu → Painel → B** para ligar o Wi-Fi. Depois, teste **Menu → Bluetooth**. Para repetir a partida normal, desligue e ligue sem pressionar os botões.
+
+Fotografe a tela antes de fechar o aviso. A última etapa indica o último ponto registrado, não necessariamente a origem do erro. O registro é volátil e pode desaparecer sem alimentação. O Monitor Serial a 115200 baud mostra as linhas `[C3]` com motivo do reset, tempo, memória livre, maior bloco disponível e margem de pilha da tarefa principal. Se ocorrer nova falha, guarde também as mensagens imediatamente anteriores ao reset.
+
 ## Primeira gravação
 
 1. Baixe o projeto em **Code → Download ZIP**, extraia a pasta inteira e abra [ArquedyMini.ino](ArquedyMini/ArquedyMini.ino) no Arduino IDE. Mantenha os arquivos da pasta juntos, inclusive `build_opt.h`. Esse arquivo seleciona GNU C++17 para o sketch e as bibliotecas, inclusive a função `constexpr` da NimBLE. Se a IDE ainda indicar erro em `hexToByte`, confira se abriu o novo sketch e se a placa usa o pacote da Espressif indicado abaixo.

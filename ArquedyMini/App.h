@@ -14,6 +14,7 @@
 #include <driver/gpio.h>
 #include <esp_sntp.h>
 #endif
+#include "BootC3.h"
 #include "Persona.h"
 #include "Face.h"
 #include "Arcade.h"
@@ -201,7 +202,7 @@ void action(Event e,Tick n){
   }
   if(taskDue){
     if(e==A || e==B){
-      Agenda next=agenda;
+      Agenda &next=editAgenda();
       if(!next.resolve(0,e==A,time(nullptr)) || !saveAgenda(next))
         notice("Erro ao salvar",SAD,n);
       else {
@@ -463,6 +464,17 @@ void draw(Tick n){
   auto track=phone::snapshot();
   bool note=n-noticed<duration;
   int code=phone::pin;
+  if(bootC3::show && code<0 && !taskDue && !assist.pending){
+    textLine("MODO LOCAL",8,gold);
+    textLine(bootC3::reason,29);
+    textLine("Ultima etapa",48,muted);
+    textLine(bootC3::label(bootC3::previous),62,cyan);
+    snprintf(b,sizeof b,"Tempo: %lu s",(unsigned long)bootC3::uptime);
+    textLine(b,78);
+    textLine("WiFi e BLE pausados",95,muted);
+    textLine("A ou B: continuar",111,cyan);
+    present();return;
+  }
   if(code>=0){
     clearing=false;
     note=false;
@@ -578,7 +590,8 @@ void draw(Tick n){
 #endif
         snprintf(b,sizeof b,"BLE %d dBm",int(phone::signalDb));textLine(phone::secure?b:"BLE offline",65);
         textLine(saveFailed||moreError||configError||personaError||agendaError?"Erro NVS":"NVS OK",81,gold);
-        textLine(extra.portable?"Portatil":"Mesa",100,cyan);break;
+        textLine(extra.portable?"Portatil":"Mesa",98,cyan);
+        textLine(bootC3::reason,113,muted);break;
       case CLOCK:clockCard(n);break;
       case POMODORO:focusCard(n);break;
       case CHRONO:
@@ -723,6 +736,7 @@ void draw(Tick n){
 }
 }
 inline void appBegin(){
+  bootC3::begin();
   using namespace ui;
 #ifdef ARDUINO_ARCH_ESP32
   gpio_deep_sleep_hold_dis();
@@ -736,17 +750,28 @@ inline void appBegin(){
   SPI.begin(CLK_PIN,-1,MOSI_PIN,CS_PIN);
   lcd.initR(INITR_144GREENTAB);lcd.setRotation(0);lcd.fillScreen(0);
   if(!g.getBuffer()){lcd.print("Sem RAM");return;}
+  bootC3::mark(bootC3::STEP_STORAGE);
   g.setTextWrap(false);load();screen.begin(millis());
 #if ARQ_WEB
   setenv("TZ","BRT3",1);tzset();setupPortal();
   radioOnly=!digitalRead(KEY_B);
   if(radioOnly){
-    onlineMode=false;WiFi.mode(WIFI_OFF);page=PAIR;
-    while(!digitalRead(KEY_B) && millis()<3500)delay(10);
+    Tick since=millis();
+    while(!digitalRead(KEY_B) && millis()-since<3000)delay(10);
+    if(!digitalRead(KEY_B)){
+      bootC3::recovery=bootC3::show=true;
+      screen.suppress=true;
+    }
+  }
+  if(bootC3::recovery || radioOnly){
+    onlineMode=false;
+    if(!bootC3::recovery)page=PAIR;
+    bootC3::mark(bootC3::STEP_LOCAL);
   }else{
 #if ARQ_BLE
     // Keep advertising opt-in on new units. Reopen the saved service for bonded phones.
     phone::wantsNotices=extra.notify!=0;
+    bootC3::mark(bootC3::STEP_BLUETOOTH);
     prepared=phone::prepare();
     if(prepared){
       remembered=nv?memory.getUChar("bleMode",0):0;
@@ -768,6 +793,7 @@ inline void appTick(){
   if(parked){delay(100);return;}
   if(!g.getBuffer()){delay(100);return;}
   Tick n=millis();
+  bootC3::trace.seconds=n/1000;
 #if ARQ_WEB
 #if ARQ_BLE
   if(wifiPending){
@@ -810,7 +836,10 @@ inline void appTick(){
     }
     if(!phone::secure || rssi<-75)closeBy=false;
     clockAt=n;bool connected=WiFi.status()==WL_CONNECTED;
-    if(connected && !wifi)configTime(UTC_OFFSET,0,"pool.ntp.org","time.google.com");
+    if(connected && !wifi){
+      bootC3::mark(bootC3::STEP_WIFI_UP);
+      configTime(UTC_OFFSET,0,"pool.ntp.org","time.google.com");
+    }
     wifi=connected;
     time_t t=time(nullptr);struct tm local;
     taskDue=agenda.due(t);
@@ -832,7 +861,7 @@ inline void appTick(){
         static Tick retryAt=0;
         int i=agenda.early(t);
         if(i>=0 && (!retryAt || n-retryAt>=60000)){
-          Agenda next=agenda;next.items[i].warned=true;
+          Agenda &next=editAgenda();next.items[i].warned=true;
           if(saveAgenda(next)){
             static char reminder[48];
             snprintf(reminder,sizeof reminder,"%ld min: %.39s",long((agenda.items[i].due-t+59)/60),agenda.items[i].title);
@@ -875,8 +904,10 @@ inline void appTick(){
   if(unlock&~extra.badges){extra.badges|=unlock;life.coins+=2;dirty=moreDirty=true;}
   bool alert=taskDue || assist.pending || phone::pin>=0 || clearing;
   bool playing=page==GAMES && game.phase==Arcade::PLAY;
-  Event event=screen.read(!digitalRead(KEY_A),!digitalRead(KEY_B),n,alert || playing);
-  action(event,n);
+  Event event=screen.read(!digitalRead(KEY_A),!digitalRead(KEY_B),n,alert || playing || bootC3::show);
+  if(bootC3::show && !alert && event!=NONE){
+    bootC3::show=false;lastInput=n;duration=0;
+  }else action(event,n);
 #if ARQ_BLE
   phone::inMenu=page==PAIR;
   if(page!=PAIR)queued=radio::OFF;
@@ -889,6 +920,7 @@ inline void appTick(){
 #endif
   ){
     freeFrame();prepared=false;
+    bootC3::mark(bootC3::STEP_BLUETOOTH);
     phone::begin(queued);queued=radio::OFF;
   }
   if(nv && phone::secure && remembered!=int(phone::profile)){

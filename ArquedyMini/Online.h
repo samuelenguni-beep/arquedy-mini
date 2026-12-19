@@ -269,6 +269,7 @@ void request(int id,Tick n){
 void tick(Tick n){
   if(fetchBusy && (page==PAIR || phone::protecting(n)))pauseFetch=true;
   int outcome=completed.exchange(0);
+  if(outcome)bootC3::mark(bootC3::STEP_READY);
   if(outcome==-2){
 #ifdef ARQ_API_URL
     delete[] body;body=nullptr;
@@ -336,15 +337,17 @@ void tick(Tick n){
 #endif
   if(id<0)return;
   manual=-1;
-  if(ESP.getFreeHeap()<112000)freeFrame();
+  // Release the optional 16 KiB diff buffer before TLS, even on fragmented heaps.
+  freeFrame();
   pauseFetch=false;current=id;fetchBusy=true;
   pendingReport=Report{};
   pendingReport.set("Iniciando");
   unsigned heap=ESP.getFreeHeap();
-  if(heap<67000){pendingReport.set("RAM livre",int(heap));completed=-1;return;}
+  if(heap<71000){pendingReport.set("RAM livre",int(heap));completed=-1;return;}
   unsigned block=ESP.getMaxAllocHeap();
   if(block<18000){pendingReport.set("Bloco RAM",int(block));completed=-1;return;}
-  if(xTaskCreate(worker,"arq_web",9216,(void*)(intptr_t)id,1,nullptr)!=pdPASS){
+  bootC3::mark(id==TOTAL?bootC3::STEP_TASKS:id==TOTAL+1?bootC3::STEP_LIFE_SYNC:bootC3::STEP_FETCH);
+  if(xTaskCreate(worker,"arq_web",12288,(void*)(intptr_t)id,1,nullptr)!=pdPASS){
     pendingReport.set("Criar tarefa");completed=-1;
   }
 }

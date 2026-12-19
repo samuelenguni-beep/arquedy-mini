@@ -166,7 +166,7 @@ void otaChunk(){
 void changeTask(){
   if(!guard())return;
   if(http.arg("revision")!=String(agenda.revision)){reply(409,"Atualize a lista de tarefas");return;}
-  Agenda next=agenda;
+  Agenda &next=editAgenda();
   if(http.hasArg("remove")){
     if(!next.resolve(number("remove",0,Agenda::capacity-1),false,0)){
       reply(400,"Tarefa invalida");return;
@@ -250,7 +250,10 @@ void setupPortal(){
 void openAp(){
   WiFi.mode(WIFI_AP_STA);ap=WiFi.softAP("Arquedy-Config",hotKey);apSince=millis();
 }
+void freeFrame();
 void networkBegin(){
+  freeFrame();
+  bootC3::mark(bootC3::STEP_WIFI_START);
   netNap=ntpDone=false;gotNtp=false;
   esp_sntp_set_time_sync_notification_cb(timeReceived);
   radioOnly=false;onlineMode=true;WiFi.persistent(false);WiFi.mode(WIFI_STA);
@@ -266,7 +269,7 @@ void networkBegin(){
   else openAp();
 }
 void networkTick(Tick n){
-  if(restartAt && n-restartAt>=1200){ESP.restart();return;}
+  if(restartAt && n-restartAt>=1200){bootC3::mark(bootC3::STEP_RESTART);ESP.restart();return;}
   if(question.length() && n-questionAt>120000)question="";
   if(ap && n-apSince>=600000 && !uploading){WiFi.softAPdisconnect(true);ap=false;}
   bool active=onlineMode && (ap || WiFi.status()==WL_CONNECTED);

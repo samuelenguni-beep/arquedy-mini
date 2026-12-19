@@ -73,7 +73,7 @@ void present(){
     fullFrame();
 #if defined(ARDUINO_ARCH_ESP32)
     #if ARQ_WEB
-    if(fetchBusy)return;
+    if(fetchBusy || (onlineMode && !wifi && !ap))return;
 #endif
     if(ESP.getFreeHeap()<84000)return;
 #endif
