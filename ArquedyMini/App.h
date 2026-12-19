@@ -287,9 +287,6 @@ void action(Event e,Tick n){
     if(e==A){page=HIBERNATE;cursor=0;}
     if(e==B){
       extra.portable=!extra.portable;moreDirty=true;commit(n);
-#if ARQ_WEB
-      if(onlineMode)WiFi.setSleep(extra.portable);
-#endif
       if(!nv || moreError)notice("Erro ao salvar",SAD,n);
     }
   }else if(page==HIBERNATE || page==POWER_OFF){
@@ -837,8 +834,12 @@ inline void appTick(){
     if(!phone::secure || rssi<-75)closeBy=false;
     clockAt=n;bool connected=WiFi.status()==WL_CONNECTED;
     if(connected && !wifi){
-      bootC3::mark(bootC3::STEP_WIFI_UP);
+      bootC3::mark(bootC3::STEP_NTP);
+#if ARQ_WEB
+      esp_sntp_set_time_sync_notification_cb(timeReceived);
+#endif
       configTime(UTC_OFFSET,0,"pool.ntp.org","time.google.com");
+      bootC3::mark(bootC3::STEP_WIFI_UP);
     }
     wifi=connected;
     time_t t=time(nullptr);struct tm local;

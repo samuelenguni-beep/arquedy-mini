@@ -101,7 +101,6 @@ void applyForm(bool routine){
     if((a|b|c|d|e|k|z)<0 || !name.length()){reply(400,"Dados invalidos");return;}
     extra.sarcasm=a;life.sleepStart=b;life.wake=c;life.size=d;pet.palette=e;extra.portable=k;
     extra.notify=z;life.phaseUntil=0;name.toCharArray(extra.name,sizeof extra.name);
-    WiFi.setSleep(k!=0);
   }else{
     int a=number("goal",1,600),b=number("auto",0,1),c=number("cups",1,20),d=number("water",0,4);
     Settings next=cfg;next.active=0;
@@ -248,32 +247,54 @@ void setupPortal(){
   },otaChunk);
 }
 void openAp(){
-  WiFi.mode(WIFI_AP_STA);ap=WiFi.softAP("Arquedy-Config",hotKey);apSince=millis();
+  bootC3::mark(bootC3::STEP_AP);
+  ap=WiFi.mode(WIFI_AP_STA) && WiFi.softAP("Arquedy-Config",hotKey);
+  apSince=millis();
+  if(!ap)notice("Falha ao criar rede",SAD,apSince);
 }
 void freeFrame();
 void networkBegin(){
   freeFrame();
   bootC3::mark(bootC3::STEP_WIFI_START);
   netNap=ntpDone=false;gotNtp=false;
-  esp_sntp_set_time_sync_notification_cb(timeReceived);
-  radioOnly=false;onlineMode=true;WiFi.persistent(false);WiFi.mode(WIFI_STA);
-  WiFi.setSleep(extra.portable);WiFi.setAutoReconnect(true);
+  radioOnly=false;onlineMode=false;WiFi.persistent(false);
+  // C3 shares the radio with BLE. Set the policy before STA_START, including
+  // on desktop power and when BLE may be started later from the menu.
+  bootC3::mark(bootC3::STEP_PS);
+  WiFi.setSleep(true); // Older cores also return false for an unchanged policy.
+  bootC3::mark(bootC3::STEP_STA);
+  if(!WiFi.mode(WIFI_STA)){
+    notice("Falha ao iniciar WiFi",SAD,millis());return;
+  }
+  onlineMode=true;
+  bootC3::mark(bootC3::STEP_AUTO);
+  WiFi.setAutoReconnect(true);
+  bootC3::mark(bootC3::STEP_NET_READ);
   String net=memory.getString("network","");int i=net.indexOf('\n');
   if(i>0){
     String id=net.substring(0,i),pass=net.substring(i+1);
     // Only correct the old private default. Preserve custom networks.
     if(id==ARQ_SSID && pass+","==ARQ_PASSWORD)pass=ARQ_PASSWORD;
+    bootC3::mark(bootC3::STEP_JOIN);
     WiFi.begin(id.c_str(),pass.c_str());
+  }else if(strlen(ARQ_SSID)){
+    bootC3::mark(bootC3::STEP_JOIN);
+    WiFi.begin(ARQ_SSID,ARQ_PASSWORD);
+  }else{
+    openAp();return;
   }
-  else if(strlen(ARQ_SSID))WiFi.begin(ARQ_SSID,ARQ_PASSWORD);
-  else openAp();
+  bootC3::mark(bootC3::STEP_WAIT_IP);
 }
 void networkTick(Tick n){
   if(restartAt && n-restartAt>=1200){bootC3::mark(bootC3::STEP_RESTART);ESP.restart();return;}
   if(question.length() && n-questionAt>120000)question="";
   if(ap && n-apSince>=600000 && !uploading){WiFi.softAPdisconnect(true);ap=false;}
   bool active=onlineMode && (ap || WiFi.status()==WL_CONNECTED);
-  if(active && !webRunning){http.begin();webRunning=true;}
+  if(active && !webRunning){
+    bootC3::mark(bootC3::STEP_HTTP);
+    http.begin();webRunning=true;
+    bootC3::mark(ap?bootC3::STEP_AP:bootC3::STEP_WIFI_UP);
+  }
   if(!active && webRunning){http.stop();webRunning=false;}
   if(webRunning)http.handleClient();
   n=millis();

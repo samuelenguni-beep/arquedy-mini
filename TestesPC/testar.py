@@ -24,6 +24,13 @@ with tempfile.TemporaryDirectory() as tmp:
     source = source.replace("// PORTAL_GLOBALS", portal[portal.index("WebServer http"):portal.index("unsigned failures")])
     source = source.replace("// PORTAL_TICK", portal[portal.index("void networkTick"):portal.index("void panelAction")])
     net.write_text(source, encoding="utf-8")
+    wifi = work / "wifi.cpp"
+    source = wifi.read_text(encoding="utf-8")
+    source = source.replace("// WIFI_INIT", portal[portal.index("void openAp()"):portal.index("void networkTick")])
+    wifi.write_text(source, encoding="utf-8")
+    # No menu or web form may disable modem sleep while BLE can be active.
+    app = (work / "App.h").read_text(encoding="utf-8")
+    assert (app + portal).count("WiFi.setSleep(") == 1
     phone = (work / "Phone.h").read_text(encoding="utf-8")
     radio = work / "radio.cpp"
     source = radio.read_text(encoding="utf-8")
@@ -39,7 +46,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sync = work / "AgendaSync.h"
     source = sync.read_text(encoding="utf-8")
     sync.write_text(source[:source.index("bool exchange()")] + source[source.index("void accept("):], encoding="utf-8")
-    for name in ("https", "radio", "power", "check", "net", "feeds", "agenda", "sync", "persona", "light", "callbacks", "boot"):
+    for name in ("https", "radio", "power", "check", "net", "feeds", "agenda", "sync", "persona", "light", "callbacks", "boot", "wifi"):
         if shutil.which("cl"):
             cmd = ["cl", "/nologo", "/EHsc", "/std:c++17", "/I.", name + ".cpp"]
         else:

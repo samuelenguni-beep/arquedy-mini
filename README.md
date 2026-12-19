@@ -227,7 +227,7 @@ O painel usa HTTP local. Use uma rede de confiança e não exponha a porta à in
 | Luz de fundo | PWM no GPIO 6 |
 | LED de aviso | GPIO 11 no modelo de referência. Desative `ARQ_LED` se sua placa for diferente |
 
-O PWM assume nível alto para acender. Se a sua placa funcionar ao contrário, defina `#define ARQ_BACKLIGHT_ACTIVE_LOW 1` no arquivo local `Private.h`. O modo portátil reduz a frequência de atualização da tela e ativa a economia do Wi-Fi. A autonomia ainda não foi medida.
+O PWM assume nível alto para acender. Se a sua placa funcionar ao contrário, defina `#define ARQ_BACKLIGHT_ACTIVE_LOW 1` no arquivo local `Private.h`. Mesa e Portátil mantêm a economia mínima do modem Wi-Fi para coexistir com o Bluetooth. Em Mesa, o Wi-Fi permanece conectado. Em Portátil, o pet também reduz a frequência de atualização da tela e pode desligar o Wi-Fi após sincronizar o relógio. A autonomia ainda não foi medida.
 
 ## Recursos
 

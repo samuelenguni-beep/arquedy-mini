@@ -7,10 +7,15 @@
 // Only the UI task records progress. Never store credentials or write flash.
 namespace bootC3 {
 enum Step : uint32_t { STEP_UNKNOWN, STEP_START, STEP_STORAGE, STEP_BLUETOOTH, STEP_WIFI_START, STEP_WIFI_UP,
-                       STEP_FETCH, STEP_TASKS, STEP_LIFE_SYNC, STEP_LOCAL, STEP_READY, STEP_RESTART, STEP_COUNT };
+                       STEP_FETCH, STEP_TASKS, STEP_LIFE_SYNC, STEP_LOCAL, STEP_READY, STEP_RESTART,
+                       STEP_PS, STEP_STA, STEP_AUTO, STEP_NET_READ, STEP_JOIN,
+                       STEP_WAIT_IP, STEP_AP, STEP_HTTP, STEP_NTP, STEP_COUNT };
 const char *label(Step step){
   static const char *const names[]={"Sem registro","Inicio","Memoria","Bluetooth",
-    "WiFi inicio","WiFi ligado","HTTPS","Agenda","Vida","Local","Executando","Reinicio"};
+    "WiFi inicio","WiFi ligado","HTTPS","Agenda","Vida","Local","Executando","Reinicio",
+    "WiFi modem","WiFi STA","WiFi reconectar","WiFi memoria","WiFi begin",
+    "Aguardando IP","WiFi AP","Painel HTTP","Relogio NTP"};
+  static_assert(sizeof names/sizeof *names==STEP_COUNT,"boot labels");
   return names[step<STEP_COUNT?step:STEP_UNKNOWN];
 }
 struct Trace {uint32_t magic,step,seconds;};
