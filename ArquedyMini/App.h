@@ -949,6 +949,8 @@ inline void appTick(){
     dirty=true;commit(n);
   }
   if(ending){finishPower(n);return;}
+  checkNight(n);
+  if(parked)return;
   if(clearing && n-lastInput>12000)clearing=false;
   if(page==MENU && n-lastInput>=18000)page=FACE;
   if(!screen.level){
