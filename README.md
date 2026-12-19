@@ -8,6 +8,14 @@ Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jo
 
 **Teste na placa em 14/12/2026** — O responsável pelo projeto confirmou o funcionamento do [firmware 99c96c9](https://github.com/samuelenguni-beep/arquedy-mini/commit/99c96c910cb37a2462319ccd6bccc32f19e57408) com a API hospedada em Ubuntu, Docker Compose e Cloudflare Tunnel. Veja [como reproduzir a instalação](api/README.md#cloudflare-tunnel) e [como testar o resumo](api/README.md#teste-externo).
 
+## Hibernação automática
+
+De domingo a quinta às 23h, o aparelho salva o estado e entra em sono profundo até as 5h da manhã seguinte, no horário de Brasília. Sexta e sábado à noite ficam livres. A regra funciona em Mesa e Portátil. Se o relógio ficar válido durante a madrugada, o aparelho calcula apenas o tempo restante. Sem data válida, continua ligado. Para mudar a agenda, edite a tabela `nights` em `ArquedyMini/Night.h` antes de compilar.
+
+A rotina aguarda um minuto sem interação e respeita jogos em andamento, contadores ativos, alertas, pareamento com PIN e operações de rede em andamento. Um alarme habilitado ou tarefa prevista até as 5h mantém a placa acordada até o atendimento. Com menos de um minuto restante, o aparelho fica acordado. A hibernação manual mantém os tempos anteriores e pode atravessar alertas.
+
+Apagar a tela só desliga a iluminação e reduz o trabalho de desenho. No sono profundo, o programa fica suspenso até o temporizador despertar a placa. O horário pode variar com a precisão do relógio interno e a duração da inicialização.
+
 ## Novidades do C3
 
 Antes de atualizar, exporte o progresso em **Painel → Dados** e guarde o seu `Private.h`. Mantenha o esquema de partições e preserve a flash. O firmware lê o backup anterior ARQ9 e exporta ARQ2 com a personalidade. A agenda e os ajustes de tela ficam separados do backup.
