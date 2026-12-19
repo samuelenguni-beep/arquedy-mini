@@ -22,7 +22,7 @@ struct Resume {
 bool saveAll(Tick n){
   if(!nv)return false;
   dirty=moreDirty=assist.changed=true;commit(n);
-  if(dirty || moreDirty || assist.changed || saveFailed || moreError || configError)return false;
+  if(personaDirty || personaError || dirty || moreDirty || assist.changed || saveFailed || moreError || configError)return false;
   Resume r={},check={};
   r.petSeq=state.seq;r.plusSeq=extra.seq;r.settingsSeq=cfg.seq;
   for(int i=0;i<6;i++){
@@ -44,7 +44,11 @@ void resumeAll(Tick n){
      memory.getBytes("resume1",&r,sizeof r)!=sizeof r || r.sum()!=r.crc ||
      state.seq!=r.petSeq || extra.seq!=r.plusSeq || cfg.seq!=r.settingsSeq ||
      r.count<0 || r.count>5)return;
-  for(int i=0;i<6;i++)*clocks[i]=Watch{r.totals[i],n,bool(r.running&(1<<i))};
+  for(int i=0;i<6;i++){
+    clocks[i]->total=r.totals[i];
+    clocks[i]->last=n;
+    clocks[i]->running=bool(r.running&(1<<i));
+  }
   memcpy(assist.lap,r.laps,sizeof r.laps);
   memcpy(assist.lastAlarm,r.alarms,sizeof r.alarms);
   assist.lapCount=r.count;cycle=r.rounds;sessionSets=r.sets;breakLimit=r.limit;
@@ -69,7 +73,7 @@ void present(){
     fullFrame();
 #if defined(ARDUINO_ARCH_ESP32)
     #if ARQ_WEB
-    if(fetchBusy)return;
+    if(fetchBusy || (onlineMode && !wifi && !ap))return;
 #endif
     if(ESP.getFreeHeap()<84000)return;
 #endif
@@ -92,7 +96,7 @@ bool blocked(Tick n){
 #if ARQ_WEB
   if(fetchBusy || busyWeb(n))return true;
 #endif
-  return phone::pin>=0 || assist.pending;
+  return phone::pin>=0 || assist.pending || taskDue;
 }
 void powerMessage(const char *top,const char *bottom){
   g.fillScreen(0);textLine(top,40,cyan,2);textLine(bottom,78);
@@ -117,7 +121,7 @@ void finishPower(Tick n){
 #if defined(ARDUINO_ARCH_ESP32)
   if(page==HIBERNATE && esp_sleep_enable_timer_wakeup(naps[cursor]*60000000ULL)==ESP_OK){
     powerMessage("Salvo","Hibernando");delay(800);
-    lcd.enableDisplay(false);lcd.enableSleep(true);delay(130);
+    screen.hibernate();lcd.enableDisplay(false);lcd.enableSleep(true);delay(130);
     esp_deep_sleep_start();
   }
 #endif
@@ -135,14 +139,13 @@ void conserve(Tick n){
     (!phone::linked() || phone::secure);
   uint32_t wanted=idle && normal>80 ? 80 : normal;
   if(getCpuFrequencyMhz()!=wanted)setCpuFrequencyMhz(wanted);
-  if(!idle || WiFi.getMode()!=WIFI_OFF || n-noticed<duration)return;
+  if(screen.level || !idle || WiFi.getMode()!=WIFI_OFF || n-noticed<duration)return;
 #if ARQ_BLE
   if(phone::enabled || NimBLEDevice::isInitialized())return;
 #endif
   for(auto *w:clocks)if(w->running)return;
-  Tick elapsed=millis()-lastFrame,period=life.sleeping(hour)?200:100;
-  if(elapsed>=period-10)return;
-  Tick ms=period-elapsed;if(ms>45)ms=45;
+  // LEDC pauses in light sleep. Only nap when the backlight is off.
+  Tick ms=45;
   if(gpio_wakeup_enable(gpio_num_t(KEY_A),GPIO_INTR_LOW_LEVEL)==ESP_OK &&
      gpio_wakeup_enable(gpio_num_t(KEY_B),GPIO_INTR_LOW_LEVEL)==ESP_OK &&
      esp_sleep_enable_gpio_wakeup()==ESP_OK &&
