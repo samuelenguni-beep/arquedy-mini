@@ -211,7 +211,46 @@ bool download(Source id,int year){
 #endif
   return ok;
 }
+template<size_t N> bool postSnapshot(const char *url,const char *auth,const char *payload,char (&response)[N]){
+  esp_http_client_config_t opts={};
+  opts.url=url;opts.crt_bundle_attach=esp_crt_bundle_attach;
+  opts.timeout_ms=6500;opts.disable_auto_redirect=true;opts.method=HTTP_METHOD_POST;
+  auto client=esp_http_client_init(&opts);
+  if(!client)return false;
+  int len=strlen(payload);
+  bool ok=false;
+  if(esp_http_client_set_header(client,"Authorization",auth)==ESP_OK &&
+     esp_http_client_set_header(client,"Content-Type","text/plain")==ESP_OK &&
+     esp_http_client_open(client,len)==ESP_OK){
+    if(esp_http_client_write(client,payload,len)==len && esp_http_client_fetch_headers(client)>=0 &&
+       esp_http_client_get_status_code(client)==200){
+      int k=esp_http_client_read_response(client,response,sizeof response-1);
+      if(k>0 && k<int(sizeof response)-1 && esp_http_client_is_complete_data_received(client)){
+        response[k]=0;ok=true;
+      }
+    }
+    esp_http_client_close(client);
+  }
+  esp_http_client_cleanup(client);
+  return ok;
+}
+#include "AgendaSync.h"
+#include "PersonaSync.h"
 void worker(void* param){
+#if defined(ARQ_LIFE_URL) && defined(ARQ_LIFE_TOKEN)
+  if((intptr_t)param==TOTAL+1){
+    bool ok=postSnapshot(ARQ_LIFE_URL,"Bearer " ARQ_LIFE_TOKEN,letters::payload,letters::response);
+    completed.store(interrupted()?-2:ok?1:-1);
+    vTaskDelete(nullptr);return;
+  }
+#endif
+#if defined(ARQ_AGENDA_URL) && defined(ARQ_AGENDA_TOKEN)
+  if((intptr_t)param==TOTAL){
+    bool ok=cloud::exchange();
+    completed.store(interrupted()?-2:ok?1:-1);
+    vTaskDelete(nullptr);return;
+  }
+#endif
   Source id=Source((intptr_t)param);
   time_t now=time(nullptr);struct tm d={};localtime_r(&now,&d);
   int year=d.tm_year+1900;
@@ -230,6 +269,7 @@ void request(int id,Tick n){
 void tick(Tick n){
   if(fetchBusy && (page==PAIR || phone::protecting(n)))pauseFetch=true;
   int outcome=completed.exchange(0);
+  if(outcome)bootC3::mark(bootC3::STEP_READY);
   if(outcome==-2){
 #ifdef ARQ_API_URL
     delete[] body;body=nullptr;
@@ -237,6 +277,18 @@ void tick(Tick n){
     current=-1;fetchBusy=false;lastRequest=n;
     return;
   }
+#if defined(ARQ_AGENDA_URL) && defined(ARQ_AGENDA_TOKEN)
+  if(outcome && current==TOTAL){
+    cloud::accept(outcome>0);
+    current=-1;fetchBusy=false;lastRequest=n;return;
+  }
+#endif
+#if defined(ARQ_LIFE_URL) && defined(ARQ_LIFE_TOKEN)
+  if(outcome && current==TOTAL+1){
+    letters::accept(outcome>0,n);
+    current=-1;fetchBusy=false;lastRequest=n;return;
+  }
+#endif
   if(outcome && current>=0){
 #ifdef ARQ_API_URL
     publish(n,outcome>0);
@@ -277,17 +329,25 @@ void tick(Tick n){
     }
   }
 #endif
+#if defined(ARQ_AGENDA_URL) && defined(ARQ_AGENDA_TOKEN)
+  if(id<0 && cloud::wants(n)){cloud::prepare(n);id=TOTAL;}
+#endif
+#if defined(ARQ_LIFE_URL) && defined(ARQ_LIFE_TOKEN)
+  if(id<0 && letters::wants(n)){letters::prepare(n);id=TOTAL+1;}
+#endif
   if(id<0)return;
   manual=-1;
-  if(ESP.getFreeHeap()<112000)freeFrame();
+  // Release the optional 16 KiB diff buffer before TLS, even on fragmented heaps.
+  freeFrame();
   pauseFetch=false;current=id;fetchBusy=true;
   pendingReport=Report{};
   pendingReport.set("Iniciando");
   unsigned heap=ESP.getFreeHeap();
-  if(heap<67000){pendingReport.set("RAM livre",int(heap));completed=-1;return;}
+  if(heap<71000){pendingReport.set("RAM livre",int(heap));completed=-1;return;}
   unsigned block=ESP.getMaxAllocHeap();
   if(block<18000){pendingReport.set("Bloco RAM",int(block));completed=-1;return;}
-  if(xTaskCreate(worker,"arq_web",9216,(void*)(intptr_t)id,1,nullptr)!=pdPASS){
+  bootC3::mark(id==TOTAL?bootC3::STEP_TASKS:id==TOTAL+1?bootC3::STEP_LIFE_SYNC:bootC3::STEP_FETCH);
+  if(xTaskCreate(worker,"arq_web",12288,(void*)(intptr_t)id,1,nullptr)!=pdPASS){
     pendingReport.set("Criar tarefa");completed=-1;
   }
 }

@@ -5,6 +5,7 @@ int main(){
   for(timer=0;timer<65000;timer+=40)appTick();
   assert(page==FACE);
   assert(tab==PET_TAB);
+  hour=12;
   const char *titles[]={"MEU PET","MODO FOCO","META DIARIA","MENU"};
   for(int i=0;i<4;i++){
     displayText.clear();

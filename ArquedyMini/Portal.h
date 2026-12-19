@@ -49,6 +49,25 @@ void statusJson(){
   String out;out.reserve(3000);out="{";
   auto add=[&](String k,String v){out+=quote(k)+":"+v+",";};
   auto num=[&](String k,uint32_t v){add(k,String(v));};
+  num("revision",agenda.revision);
+  num("clockOK",time(nullptr)>1700000000);
+  num("agendaError",agendaError || !nv);
+  out+="\"tasks\":[";
+  for(int i=0;i<agenda.count;i++){
+    const auto &item=agenda.items[i];
+    if(i)out+=",";
+    out+="[";out+=String(item.due);out+=",";out+=quote(item.title);
+    out+=",";out+=String(int(item.tune));
+    out+=",";out+=String(int(item.priority));out+=",";out+=String(int(item.days));
+    out+=",";out+=String(int(item.lead));out+="]";
+  }
+  out+="],\"finished\":[";
+  for(int i=0;i<agenda.finished;i++){
+    if(i)out+=",";
+    out+="[";out+=String(agenda.history[i].at);out+=",";
+    out+=quote(agenda.history[i].title);out+="]";
+  }
+  out+="],";
   add("name",quote(extra.name));num("xp",pet.xp);num("size",life.size);num("palette",pet.palette);
   num("sarcasm",extra.sarcasm);num("sleep",life.sleepStart);num("wake",life.wake);
   num("eco",extra.portable);num("notify",extra.notify);num("goal",extra.goal);
@@ -82,7 +101,6 @@ void applyForm(bool routine){
     if((a|b|c|d|e|k|z)<0 || !name.length()){reply(400,"Dados invalidos");return;}
     extra.sarcasm=a;life.sleepStart=b;life.wake=c;life.size=d;pet.palette=e;extra.portable=k;
     extra.notify=z;life.phaseUntil=0;name.toCharArray(extra.name,sizeof extra.name);
-    WiFi.setSleep(k!=0);
   }else{
     int a=number("goal",1,600),b=number("auto",0,1),c=number("cups",1,20),d=number("water",0,4);
     Settings next=cfg;next.active=0;
@@ -109,24 +127,28 @@ template<class T> bool hexIn(const String&s,unsigned&j,T&obj){
   for(size_t i=0;i<sizeof obj;i++){int a=val(s[j++]),d=val(s[j++]);if(a<0||d<0)return false;b[i]=a*16+d;}
   return obj.valid();
 }
+#include "PersonaPanel.h"
 void backup(){
   if(!guard())return;
   auto a=state;auto b=cfg;auto c=extra;
   a.crc=a.checksum();if(!b.seq)b.seq=1;b.checksum=b.sum();if(!c.seq)c.seq=1;c.crc=c.sum();
-  String t="ARQ9";t.reserve(1600);hexOut(t,a);hexOut(t,b);hexOut(t,c);reply(200,t);
+  auto d=persona;d.crc=d.sum();
+  String t="ARQ2";t.reserve(3000);hexOut(t,a);hexOut(t,b);hexOut(t,c);hexOut(t,d);reply(200,t);
 }
 void restore(){
   if(!guard())return;
   String s=http.arg("data");unsigned j=4;Save a;Settings b;Plus c;
-  if(!s.startsWith("ARQ9") || s.length()!=4+2*(sizeof a+sizeof b+sizeof c) ||
-    !hexIn(s,j,a)||!hexIn(s,j,b)||!hexIn(s,j,c) || a.life.sleepStart>23 || a.life.wake>11 ||
+  bool extended=s.startsWith("ARQ2");Persona d;
+  if((!extended && !s.startsWith("ARQ9")) || s.length()!=4+2*(sizeof a+sizeof b+sizeof c+(extended?sizeof d:0)) ||
+    !hexIn(s,j,a)||!hexIn(s,j,b)||!hexIn(s,j,c) || (extended && !hexIn(s,j,d)) || a.life.sleepStart>23 || a.life.wake>11 ||
     a.life.count>8 || a.life.phase>FUN || a.life.affection>3 || c.notify>1 || c.portable>1){
     reply(400,"Backup invalido");return;}
   for(auto code:a.life.log)if(code>RETURNED){reply(400,"Diario invalido");return;}
   assist.edit=0;assist.pending=0;assist.delayed=0;page=FACE;watch=Watch{};focus=Watch{};rest=Watch{};assist.timer=Watch{};pauseClock=Watch{};
+  if(extended){d.seq=persona.seq;persona=d;personaDirty=true;}
   a.seq=state.seq;b.seq=cfg.seq;c.seq=extra.seq;state=a;cfg=b;extra=c;
   dirty=assist.changed=moreDirty=true;commit(millis());
-  if(!nv||moreError||configError||saveFailed){reply(500,"Falha na memoria");return;}
+  if(!nv||personaError||moreError||configError||saveFailed){reply(500,"Falha na memoria");return;}
   reply(200,"Restaurado. Reiniciando");rebootSoon();
 }
 void otaChunk(){
@@ -140,11 +162,48 @@ void otaChunk(){
   }else if(uploading && u.status==UPLOAD_FILE_END){uploaded=Update.end(true);uploading=false;}
   else if(uploading && u.status==UPLOAD_FILE_ABORTED){Update.abort();uploading=false;}
 }
+void changeTask(){
+  if(!guard())return;
+  if(http.arg("revision")!=String(agenda.revision)){reply(409,"Atualize a lista de tarefas");return;}
+  Agenda &next=editAgenda();
+  if(http.hasArg("remove")){
+    if(!next.resolve(number("remove",0,Agenda::capacity-1),false,0)){
+      reply(400,"Tarefa invalida");return;
+    }
+  }else{
+    String title=http.arg("title"),date=http.arg("when");
+    title.trim();
+    int tune=number("tune",0,2);
+    int priority=http.hasArg("priority")?number("priority",0,2):1;
+    int days=http.hasArg("days")?number("days",0,127):0;
+    int lead=http.hasArg("lead")?number("lead",0,120):0;
+    if(priority<0 || days<0 || lead<0){reply(400,"Revise a rotina");return;}
+    if(!title.length() || title.length()>40 || clean(title,40)!=title || tune<0){
+      reply(400,"Use ate 40 caracteres simples no titulo");return;
+    }
+    struct tm local={};
+    if(!strptime(date.c_str(),"%Y-%m-%dT%H:%M",&local) || local.tm_year<124 || local.tm_year>199){
+      reply(400,"Data invalida");return;
+    }
+    time_t stamp=mktime(&local),now=time(nullptr);
+    char check[22];strftime(check,sizeof check,"%Y-%m-%dT%H:%M",&local);
+    if(now<1700000000){reply(400,"Ajuste o relogio do pet");return;}
+    if(date!=check || stamp<=now){reply(400,"Confira a data e escolha um horario futuro");return;}
+    Agenda::Item item{};
+    item.due=uint32_t(stamp);item.tune=tune;item.priority=priority;item.days=days;item.lead=lead;
+    title.toCharArray(item.title,sizeof item.title);
+    if(!next.insert(item)){reply(409,"Limite de 12 tarefas");return;}
+  }
+  if(!saveAgenda(next)){reply(500,"Erro ao salvar tarefas");return;}
+  reply(200,"Agenda atualizada");
+}
 void setupPortal(){
   snprintf(panelKey,sizeof panelKey,"%05u%05u",unsigned(esp_random()%100000),unsigned(esp_random()%100000));
   snprintf(hotKey,sizeof hotKey,"%05u%05u",unsigned(esp_random()%100000),unsigned(esp_random()%100000));
   http.collectHeaders(fields,1);
   http.on("/",HTTP_GET,[]{lastHttp=millis();http.send_P(200,"text/html; charset=utf-8",html);});
+  http.on("/vida",HTTP_POST,personaPanel);
+  http.on("/task",HTTP_POST,changeTask);
   http.on("/state",HTTP_POST,statusJson);
   http.on("/pet",HTTP_POST,[]{applyForm(false);});
   http.on("/routine",HTTP_POST,[]{applyForm(true);});
@@ -188,29 +247,54 @@ void setupPortal(){
   },otaChunk);
 }
 void openAp(){
-  WiFi.mode(WIFI_AP_STA);ap=WiFi.softAP("Arquedy-Config",hotKey);apSince=millis();
+  bootC3::mark(bootC3::STEP_AP);
+  ap=WiFi.mode(WIFI_AP_STA) && WiFi.softAP("Arquedy-Config",hotKey);
+  apSince=millis();
+  if(!ap)notice("Falha ao criar rede",SAD,apSince);
 }
+void freeFrame();
 void networkBegin(){
+  freeFrame();
+  bootC3::mark(bootC3::STEP_WIFI_START);
   netNap=ntpDone=false;gotNtp=false;
-  esp_sntp_set_time_sync_notification_cb(timeReceived);
-  radioOnly=false;onlineMode=true;WiFi.persistent(false);WiFi.mode(WIFI_STA);
-  WiFi.setSleep(extra.portable);WiFi.setAutoReconnect(true);
+  radioOnly=false;onlineMode=false;WiFi.persistent(false);
+  // C3 shares the radio with BLE. Set the policy before STA_START, including
+  // on desktop power and when BLE may be started later from the menu.
+  bootC3::mark(bootC3::STEP_PS);
+  WiFi.setSleep(true); // Older cores also return false for an unchanged policy.
+  bootC3::mark(bootC3::STEP_STA);
+  if(!WiFi.mode(WIFI_STA)){
+    notice("Falha ao iniciar WiFi",SAD,millis());return;
+  }
+  onlineMode=true;
+  bootC3::mark(bootC3::STEP_AUTO);
+  WiFi.setAutoReconnect(true);
+  bootC3::mark(bootC3::STEP_NET_READ);
   String net=memory.getString("network","");int i=net.indexOf('\n');
   if(i>0){
     String id=net.substring(0,i),pass=net.substring(i+1);
     // Only correct the old private default. Preserve custom networks.
     if(id==ARQ_SSID && pass+","==ARQ_PASSWORD)pass=ARQ_PASSWORD;
+    bootC3::mark(bootC3::STEP_JOIN);
     WiFi.begin(id.c_str(),pass.c_str());
+  }else if(strlen(ARQ_SSID)){
+    bootC3::mark(bootC3::STEP_JOIN);
+    WiFi.begin(ARQ_SSID,ARQ_PASSWORD);
+  }else{
+    openAp();return;
   }
-  else if(strlen(ARQ_SSID))WiFi.begin(ARQ_SSID,ARQ_PASSWORD);
-  else openAp();
+  bootC3::mark(bootC3::STEP_WAIT_IP);
 }
 void networkTick(Tick n){
-  if(restartAt && n-restartAt>=1200){ESP.restart();return;}
+  if(restartAt && n-restartAt>=1200){bootC3::mark(bootC3::STEP_RESTART);ESP.restart();return;}
   if(question.length() && n-questionAt>120000)question="";
   if(ap && n-apSince>=600000 && !uploading){WiFi.softAPdisconnect(true);ap=false;}
   bool active=onlineMode && (ap || WiFi.status()==WL_CONNECTED);
-  if(active && !webRunning){http.begin();webRunning=true;}
+  if(active && !webRunning){
+    bootC3::mark(bootC3::STEP_HTTP);
+    http.begin();webRunning=true;
+    bootC3::mark(ap?bootC3::STEP_AP:bootC3::STEP_WIFI_UP);
+  }
   if(!active && webRunning){http.stop();webRunning=false;}
   if(webRunning)http.handleClient();
   n=millis();
@@ -243,9 +327,9 @@ void panelDraw(Tick n){
     textLine(ip.c_str(),38,cyan);
     textLine("Codigo do painel",53,muted);textLine(panelKey,65,white,2);
     if(ap)textLine((String("WiFi ")+hotKey).c_str(),88,gold);
-    else textLine(otaAt && n-otaAt<60000?"OTA autorizada":"B 3s OTA se houver",89,muted);
+    else textLine(otaAt && n-otaAt<60000?"OTA autorizada":canOTA()?"Segure 3s para OTA":"Atualize por USB",89,muted);
   }
-  textLine(!onlineMode?"B Ligar WiFi":!wifi&&!ap?"B Criar rede":"B Desligar WiFi",109);
+  textLine(!onlineMode?"Ligar WiFi":!wifi&&!ap?"Criar rede":"Parar WiFi",109);
 }
 #else
 void panelAction(Event,Tick){}

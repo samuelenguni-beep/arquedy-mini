@@ -19,3 +19,8 @@ constexpr int UTC_OFFSET=-3*3600;
 #ifndef ARQ_COORDS
 #define ARQ_COORDS "latitude=-23.55&longitude=-46.63"
 #endif
+
+constexpr int BACKLIGHT_PIN=6;
+#ifndef ARQ_BACKLIGHT_ACTIVE_LOW
+#define ARQ_BACKLIGHT_ACTIVE_LOW 0
+#endif

@@ -5,6 +5,7 @@
 using Tick=uint32_t;
 Tick now=0;
 Tick millis(){return now;}
+#include "BootC3.h"
 enum {WL_CONNECTED=3,PORTAL=4,WIFI_OFF=0};
 struct ESPMock{void restart(){}} ESP;
 struct W{int modeVal=1;int status(){return modeVal?3:0;}void mode(int m){modeVal=m;}void softAPdisconnect(bool){}}WiFi;
