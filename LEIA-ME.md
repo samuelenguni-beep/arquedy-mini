@@ -8,7 +8,7 @@ Para personalizar a saudação do relógio, adicione por exemplo `#define ARQ_US
 
 Selecione MENU com A e confirme com B, avance com A e toque B para selecionar uma das três telas no fim da lista. Dentro da tela, A avança, B solicita uma atualização e A por 1 segundo leva de volta ao rosto. A hora precisa estar ajustada para validar os certificados HTTPS. No modo direto, o ESP32 consulta cada fonte separadamente.
 
-No modo **Clima / API**, a VPS mantém as quatro fontes em cache nos intervalos da tabela. O ESP32 busca o resumo a cada 15 minutos e tenta novamente após 5 minutos em caso de falha. B consulta o resumo completo já disponível na VPS. Configure a localização no arquivo local `api/.env` da VPS. Consulte o [guia da API](api/README.md) para configurar a URL e o token no `Private.h` da placa.
+No modo **Clima / API**, a VPS mantém as quatro fontes em cache nos intervalos da tabela. O ESP32 busca o resumo a cada 15 minutos e tenta novamente após 5 minutos em caso de falha. B consulta o resumo completo já disponível na VPS. Configure a localização no arquivo local `api/.env` da VPS (código em arquedy-mini-s3). Consulte o [guia da API](https://github.com/samuelenguni-beep/arquedy-mini-s3/blob/main/api/README.md) para configurar a URL e o token no `Private.h` da placa.
 
 | Tela | Conteúdo | Atualização com Wi-Fi ligado |
 | --- | --- | --- |

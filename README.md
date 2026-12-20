@@ -25,9 +25,9 @@ Em Ritmo e Treino Ritmo, A+B por dois segundos registra água. Segure A por um s
 
 Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jogos e as ferramentas da rotina. O pet continua funcionando sem internet. Na rede local, o navegador do celular permite ajustar a personalidade, consultar o progresso e exportar um backup.
 
-**API opcional para VPS** · [Instalação no Ubuntu com Docker e configuração no ESP32](api/README.md). Sem `ARQ_API_URL`, as consultas diretas continuam ativas.
+**API opcional para VPS** · [Instalação no Ubuntu com Docker e configuração no ESP32](https://github.com/samuelenguni-beep/arquedy-mini-s3/blob/main/api/README.md), no repositório arquedy-mini-s3 (a API em produção fica lá). Sem `ARQ_API_URL`, as consultas diretas continuam ativas.
 
-**Teste na placa em 14/12/2026** — O responsável pelo projeto confirmou o funcionamento do [firmware 99c96c9](https://github.com/samuelenguni-beep/arquedy-mini/commit/99c96c910cb37a2462319ccd6bccc32f19e57408) com a API hospedada em Ubuntu, Docker Compose e Cloudflare Tunnel. Veja [como reproduzir a instalação](api/README.md#cloudflare-tunnel) e [como testar o resumo](api/README.md#teste-externo).
+**Teste na placa em 14/12/2026** — O responsável pelo projeto confirmou o funcionamento do [firmware 99c96c9](https://github.com/samuelenguni-beep/arquedy-mini/commit/99c96c910cb37a2462319ccd6bccc32f19e57408) com a API hospedada em Ubuntu, Docker Compose e Cloudflare Tunnel. Veja [como reproduzir a instalação](https://github.com/samuelenguni-beep/arquedy-mini-s3/blob/main/api/README.md#cloudflare-tunnel) e [como testar o resumo](https://github.com/samuelenguni-beep/arquedy-mini-s3/blob/main/api/README.md#teste-externo).
 
 ## Hibernação automática
 
@@ -66,7 +66,7 @@ O início mostra a hora e a temperatura externa da cidade configurada. A aba PET
 
 **Atualização de uma versão anterior**
 
-Extraia a nova versão em outra pasta. Copie apenas o seu `Private.h` anterior para junto do novo `ArquedyMini.ino` e abra esse novo sketch. Confira se existe `Summary.h`. Com a URL configurada, o título da tela deve ser **Clima / API**. A indicação **Clima / direto** identifica as consultas individuais. Se aparecer apenas **Clima**, confira a versão gravada. Veja o [guia de diagnóstico](api/README.md#diagnostico).
+Extraia a nova versão em outra pasta. Copie apenas o seu `Private.h` anterior para junto do novo `ArquedyMini.ino` e abra esse novo sketch. Confira se existe `Summary.h`. Com a URL configurada, o título da tela deve ser **Clima / API**. A indicação **Clima / direto** identifica as consultas individuais. Se aparecer apenas **Clima**, confira a versão gravada. Veja o [guia de diagnóstico](https://github.com/samuelenguni-beep/arquedy-mini-s3/blob/main/api/README.md#diagnóstico).
 
 ![Nove telas simuladas com dados de exemplo](ArquedyMini/Telas.png)
 
