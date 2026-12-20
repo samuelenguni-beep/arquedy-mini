@@ -1,6 +1,11 @@
 #pragma once
 // Incluido dentro de ui. O servidor roda no mesmo loop que o menu.
 #if ARQ_WEB
+#ifndef ARQ_SSID2
+#define ARQ_SSID2 ""
+#define ARQ_PASSWORD2 ""
+#endif
+#include "NetPick.h"
 WebServer http(80);
 bool fetchBusy=false;
 Tick lastHttp=0,ntpAt=0,offlineAt=0;
@@ -252,6 +257,16 @@ void openAp(){
   apSince=millis();
   if(!ap)notice("Falha ao criar rede",SAD,apSince);
 }
+// Rede salva pelo painel primeiro, depois ARQ_SSID e ARQ_SSID2. As strings ficam aqui
+// porque NetList guarda só ponteiros.
+NetList nets;
+String savedId,savedPass;
+Tick joinAt=0;
+void joinNet(){
+  bootC3::mark(bootC3::STEP_JOIN);
+  WiFi.begin(nets.id[nets.pick],nets.pass[nets.pick]);
+  joinAt=millis();
+}
 void freeFrame();
 void networkBegin(){
   freeFrame();
@@ -261,7 +276,12 @@ void networkBegin(){
   // C3 shares the radio with BLE. Set the policy before STA_START, including
   // on desktop power and when BLE may be started later from the menu.
   bootC3::mark(bootC3::STEP_PS);
+#if ARQ_BLE
   WiFi.setSleep(true); // Older cores also return false for an unchanged policy.
+#else
+  // Sem Bluetooth não há coexistência a proteger: o modem dorme entre os beacons do roteador.
+  WiFi.setSleep(WIFI_PS_MAX_MODEM);
+#endif
   bootC3::mark(bootC3::STEP_STA);
   if(!WiFi.mode(WIFI_STA)){
     notice("Falha ao iniciar WiFi",SAD,millis());return;
@@ -271,18 +291,20 @@ void networkBegin(){
   WiFi.setAutoReconnect(true);
   bootC3::mark(bootC3::STEP_NET_READ);
   String net=memory.getString("network","");int i=net.indexOf('\n');
+  // Volta a tentar primeiro a última rede escolhida (útil no Portátil, que religa o Wi-Fi).
+  const int last=nets.pick;
+  nets=NetList{};
   if(i>0){
-    String id=net.substring(0,i),pass=net.substring(i+1);
+    savedId=net.substring(0,i);savedPass=net.substring(i+1);
     // Only correct the old private default. Preserve custom networks.
-    if(id==ARQ_SSID && pass+","==ARQ_PASSWORD)pass=ARQ_PASSWORD;
-    bootC3::mark(bootC3::STEP_JOIN);
-    WiFi.begin(id.c_str(),pass.c_str());
-  }else if(strlen(ARQ_SSID)){
-    bootC3::mark(bootC3::STEP_JOIN);
-    WiFi.begin(ARQ_SSID,ARQ_PASSWORD);
-  }else{
-    openAp();return;
+    if(savedId==ARQ_SSID && savedPass+","==ARQ_PASSWORD)savedPass=ARQ_PASSWORD;
+    nets.add(savedId.c_str(),savedPass.c_str());
   }
+  nets.add(ARQ_SSID,ARQ_PASSWORD);
+  nets.add(ARQ_SSID2,ARQ_PASSWORD2);
+  if(!nets.count){openAp();return;}
+  if(last<nets.count)nets.pick=last;
+  joinNet();
   bootC3::mark(bootC3::STEP_WAIT_IP);
 }
 void networkTick(Tick n){
@@ -290,6 +312,11 @@ void networkTick(Tick n){
   if(question.length() && n-questionAt>120000)question="";
   if(ap && n-apSince>=600000 && !uploading){WiFi.softAPdisconnect(true);ap=false;}
   bool active=onlineMode && (ap || WiFi.status()==WL_CONNECTED);
+  // Rede fora do ar: depois de 15 s sem conexão tenta a outra, alternando.
+  if(onlineMode && !ap && nets.count){
+    if(WiFi.status()==WL_CONNECTED)joinAt=n;
+    else if(nets.shouldSwitch(false,n-joinAt)){WiFi.disconnect();nets.next();joinNet();}
+  }
   if(active && !webRunning){
     bootC3::mark(bootC3::STEP_HTTP);
     http.begin();webRunning=true;
