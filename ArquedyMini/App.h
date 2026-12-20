@@ -940,8 +940,18 @@ inline void appTick(){
   if(parked)return;
   if(clearing && n-lastInput>12000)clearing=false;
   if(page==MENU && n-lastInput>=18000)page=FACE;
+  // Luz apagada: o controlador da tela também dorme; a imagem fica na memória dele.
+  // ST7735: 120 ms entre entrar e sair do repouso e 5 ms antes do próximo comando.
+  static bool lcdAsleep=false;
+  static Tick lcdSleptAt=0;
   if(!screen.level){
+    if(!lcdAsleep){lcd.enableSleep(true);lcdAsleep=true;lcdSleptAt=n;}
     conserve(n);delay(10);return;
+  }
+  if(lcdAsleep){
+    const Tick slept=millis()-lcdSleptAt;
+    if(slept<120)delay(120-slept);
+    lcd.enableSleep(false);delay(5);lcdAsleep=false;
   }
   bool onFace=page==FACE && !assist.pending && !taskDue && phone::pin<0;
   Tick interval=onFace?(life.sleeping(hour)?200u:extra.portable?100u:50u):40u;

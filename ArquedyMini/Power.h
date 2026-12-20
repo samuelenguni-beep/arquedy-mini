@@ -145,7 +145,8 @@ void conserve(Tick n){
 #endif
 #if defined(ARDUINO_ARCH_ESP32)
   static const uint32_t normal=getCpuFrequencyMhz();
-  bool idle=extra.portable && page==FACE && n-lastInput>=15000 &&
+  // Mesa e Portátil: 80 MHz no rosto parado. O Wi-Fi funciona a 80 MHz; consultas voltam a 160.
+  bool idle=page==FACE && n-lastInput>=15000 &&
     !keys.a.raw && !keys.b.raw && !keys.a.down && !keys.b.down && !blocked(n) &&
     (!phone::linked() || phone::secure);
   uint32_t wanted=idle && normal>80 ? 80 : normal;
