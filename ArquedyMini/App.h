@@ -265,7 +265,7 @@ void action(Event e,Tick n){
         page=FACE;tab=PET_TAB;
       }
       if(page==PLAYER && !fit::box.linked)page=PAIR;
-      if(page==PAIR||page==PLAYER){fit::edit=fit::slide=0;if(fit::box.linked)fit::wake();}
+      if(page==PAIR||page==PLAYER){fit::changedSlide=n;fit::edit=fit::slide=0;if(fit::box.linked)fit::wake();}
       assist.edit=0;assist.index=0;
       if(page==STORE)cursor=life.gear;
       if(page==STYLES)cursor=extra.style;
@@ -697,6 +697,9 @@ void draw(Tick n){
       default:break;
     }
   }
+  if(note && code<0 && (page==PAIR||page==PLAYER)&&!assist.pending&&!taskDue&&duration>=2000&&n-noticed<1200){
+    g.fillScreen(0);eyes(reaction,n);
+  }
   if(note && code<0){
     int y=page==FACE?100:105;
     g.fillRoundRect(2,y,124,14,4,cardBlue);scroll(message,y+3,n-noticed);
@@ -923,7 +926,7 @@ inline void appTick(){
     dirty=true;commit(n);
   }
   if(ending){finishPower(n);return;}
-  checkNight(n);
+  if(!fit::remaining)checkNight(n);
   if(parked)return;
   if(clearing && n-lastInput>12000)clearing=false;
   if(page==MENU && n-lastInput>=18000)page=FACE;

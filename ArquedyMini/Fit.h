@@ -29,7 +29,8 @@ Plan plan;
 bool pairing=false,urgent=false,failed=false,blocked=false,sending=false;
 char pin[7]={},request[160],url[240],response[3586];
 int edit=0,slide=0;
-Tick attempt=0,remaining=0,previousTick=0;
+Tick attempt=0,remaining=0,previousTick=0,startedPair=0,changedSlide=0;
+uint32_t waterDay=0;
 bool paused=false;
 uint32_t today(){return (time(nullptr)+UTC_OFFSET)/86400;}
 bool save(){
@@ -41,6 +42,7 @@ void begin(){
   if(memory.getBytesLength("fitQ1")==sizeof box)memory.getBytes("fitQ1",&box,sizeof box);
   if(box.count>64 || box.token[64])box=Outbox{};
   if(box.linked&&memory.getBytesLength("fitP1")==sizeof plan)memory.getBytes("fitP1",&plan,sizeof plan);
+  waterDay=cfg.day;
   if(plan.count<0||plan.count>48||plan.goal<=0)plan=Plan{};
 }
 void randomHex(char *out,int words){
@@ -70,8 +72,8 @@ void wake(){
 #if defined(ARQ_API_URL) && defined(ARQ_API_TOKEN)
   if(!onlineMode)networkBegin();
   if(!box.linked){
-    if(!box.token[0]){randomHex(box.token,8);if(!save())return;}
-    pairing=true;
+    if(!box.token[0]){randomHex(box.token,8);if(!save()){box.token[0]=0;return;}}
+    pairing=true;startedPair=millis();
   }
   urgent=true;
 #else
@@ -80,8 +82,8 @@ void wake(){
 }
 bool prepare(Tick n){
 #if defined(ARQ_API_URL) && defined(ARQ_API_TOKEN)
-  if(blocked||edit||(!pairing&&!box.linked))return false;
-  if(!urgent&&attempt&&n-attempt<(failed?45000u:pairing?6000u:page==PLAYER||page==PAIR||page==WATER?15000u:extra.portable?300000u:60000u))return false;
+  if(blocked||(!box.count&&edit)||(!pairing&&!box.linked))return false;
+  if(!urgent&&attempt &&n-attempt<(failed?45000u:pairing?6000u:page==PLAYER||page==PAIR||page==WATER?15000u:extra.portable?300000u:60000u))return false;
   const char *base=ARQ_API_URL,*path=strstr(base,"/v1/resumo");
   if(!path||strncmp(base,"https://",8)||path-base>205)return false;
   snprintf(url,sizeof url,"%.*s/v1/ritmo/sincronizar",int(path-base),base);
@@ -111,7 +113,8 @@ void accept(bool ok,Tick n){
   if(!ok)return;
   if(!strcmp(response,"revoked")){
     if(box.count){blocked=true;notice("Vinculo revogado",DRY,n);return;}
-    box=Outbox{};plan=Plan{};save();memory.remove("fitP1");return;
+    box=Outbox{};plan=Plan{};save();memory.remove("fitP1");
+    remaining=0;edit=0;pin[0]=0;notice("Desvinculado",DRY,n);return;
   }
   if(sending){
     if(!strcmp(response,"different")||!strcmp(response,"closed")||!strcmp(response,"invalid")){
@@ -123,6 +126,7 @@ void accept(bool ok,Tick n){
     memmove(box.rows,box.rows+1,(--box.count)*sizeof(EventRow));save();
     urgent=true;failed=false;return;
   }
+  if(!box.linked&&!pairing)return;
   if(pairing&&strlen(response)==10&&!strncmp(response,"pin|",4)){
     strcpy(pin,response+4);failed=false;return;
   }
@@ -130,7 +134,9 @@ void accept(bool ok,Tick n){
   Plan *p=new(std::nothrow) Plan();
   int generation=0;
   if(!p||!parse(*p,generation)){delete p;return;}
+  if(strcmp(plan.session,p->session)){remaining=0;paused=false;}
   bool start=strcmp(plan.session,p->session)&&p->count;
+  if(start){lastInput=n;edit=0;}
   if(p->level>plan.level)notice("Subi de nivel!",STAR,n);
   else if(p->total>plan.total)notice("Orgulho de voce!",PROUD,n);
   else if(start)notice("Bora treinar!",FOCUSED,n);
@@ -141,11 +147,21 @@ void accept(bool ok,Tick n){
     if(memory.putBytes("fitP1",&plan,sizeof plan)!=sizeof plan)notice("Ficha so na RAM",DRY,n);
   }
   delete p;
-  cfg.cups=min(100,plan.water/250);cfg.waterGoal=min(20,(plan.goal+249)/250);
+  waterDay=today();
+  cfg.cups=min(100,plan.water/250);cfg.waterGoal=min(24,(plan.goal+249)/250);
+  if(plan.water>=plan.goal){assist.pending&=~8;assist.delayed&=~8;}
   if(!box.linked||generation!=box.generation){box.linked=true;box.generation=generation;save();}
   pairing=false;pin[0]=0;failed=false;
 }
 void tick(Tick n){
+  if(pairing&&n-startedPair>=300000){pairing=false;pin[0]=0;}
+  if(box.linked&&time(nullptr)>1700000000&&today()>waterDay){
+    if(waterDay)plan.water=0;
+    waterDay=today();urgent=true;
+  }
+  if(page==PAIR&&box.linked&&!blocked&&!extra.portable&&n-changedSlide>12000){
+    slide=(slide+1)%5;changedSlide=n;
+  }
   if(remaining&&!paused){
     Tick dt=n-previousTick;
     if(dt>=remaining){remaining=0;bell("Fim do descanso",n);}
@@ -156,7 +172,7 @@ void tick(Tick n){
 void action(Event e,Tick n){
   if(e==BOTH&&box.linked){drink(false,n);return;}
   if(page==PAIR){
-    if(e==A)slide=(slide+1)%5;
+    if(e==A){slide=(slide+1)%5;changedSlide=n;}
     if(e==B)wake();
     if(e==RESET&&blocked&&box.count){
       memmove(box.rows,box.rows+1,(--box.count)*sizeof(EventRow));
@@ -164,6 +180,7 @@ void action(Event e,Tick n){
     }
     return;
   }
+  if(blocked)return;
   if(!box.linked||!plan.count){if(e==B)wake();return;}
   Row &r=plan.row[0];
   if(e==HOLD){edit=(edit+1)%(r.cardio?2:3);return;}
@@ -175,9 +192,10 @@ void action(Event e,Tick n){
   }
   if(e==B){if(remaining)paused=!paused;else wake();return;}
   if(e!=A||remaining)return;
+  if(!r.qty){notice("Ajuste a quantidade",DRY,n);return;}
   EventRow item={};strcpy(item.id,r.id);item.kind='s';item.grams=r.grams;item.qty=r.qty;
   if(!enqueue(item))return;
-  remaining=r.rest*1000u;paused=false;previousTick=n;
+  remaining=plan.left>1?r.rest*1000u:0;paused=false;previousTick=n;
   memmove(plan.row,plan.row+1,(--plan.count)*sizeof(Row));plan.left--;
   memory.putBytes("fitP1",&plan,sizeof plan);
   notice(extra.sarcasm>=60?"Mais uma, fera!":"Boa serie!",PROUD,n);
@@ -198,7 +216,7 @@ void draw(Tick n){
   }
   snprintf(b,sizeof b,"%s  Fila %u",failed||!wifi?"Offline":"WiFi",box.count);textLine(b,114,muted);
   if(page==PLAYER){
-    if(!plan.count){textLine(plan.left?"Baixe o proximo lote":plan.session[0]=='-'?"Inicie pelo Ritmo":"Feche pelo Ritmo",43);textLine("B Sincronizar",85,cyan);return;}
+    if(!plan.count){textLine(plan.left? "Baixe o proximo lote":plan.session[0]=='-'?"Inicie pelo Ritmo":"Feche pelo Ritmo",43);textLine("B Sincronizar",85,cyan);return;}
     auto &r=plan.row[0];textLine(r.name,25,cyan);
     snprintf(b,sizeof b,"Serie %d/%d",r.set,r.total);textLine(b,40);
     if(r.cardio)snprintf(b,sizeof b,"%d min",r.qty);
@@ -207,6 +225,9 @@ void draw(Tick n){
     if(edit){textLine(edit==2?"Carga A- B+":"Qtd A- B+",74,gold);textLine("B 1s Avancar",94);}
     else if(remaining){snprintf(b,sizeof b,"%s %lus",paused?"Pausa":"Descanso",(unsigned long)((remaining+999)/1000));textLine(b,76,gold);textLine(paused?"B Retomar":"B Pausar",95);}
     else{textLine("A Confirmar",74,cyan);textLine("B 1s Ajustar",94);}
+    if(!edit&&plan.count>1&&remaining&&plan.row[1].set==1&&n%5000<2000){
+      g.fillRect(0,90,128,15,0);snprintf(b,sizeof b,"Prox %.14s",plan.row[1].name);textLine(b,94,cyan);
+    }
     return;
   }
   if(slide==0){
