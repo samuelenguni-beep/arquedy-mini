@@ -16,6 +16,7 @@ struct Outbox {
   EventRow rows[64]={};
 };
 #include "FitWire.h"
+#include "FitStore.h"
 Outbox box;
 Plan plan;
 bool pairing=false,urgent=false,failed=false,blocked=false,sending=false;
@@ -33,18 +34,24 @@ constexpr int MAX_STRIKES=8; // cerca de 6 min com Wi-Fi, uma tentativa a cada 4
 // Última ação no Treino Ritmo, fim de descanso ou sessão recebida. 0 = nenhuma.
 Tick activeAt=0;
 constexpr Tick NIGHT_GUARD=600000;
+// Gravação na flash: séries tiradas da ficha desde a última gravação dela, confirmações da
+// fila ainda não gravadas e quando a ficha foi gravada inteira pela última vez.
+Cursor cursor;
+int unsaved=0;
+Tick planSavedAt=0;
 uint32_t today(){return (time(nullptr)+UTC_OFFSET)/86400;}
 bool save(){
-  if(nv && memory.putBytes("fitQ1",&box,sizeof box)==sizeof box)return true;
+  if(nv && memory.putBytes("fitQ1",&box,sizeof box)==sizeof box){unsaved=0;return true;}
   notice("Erro memoria Fit",SAD,millis());return false;
 }
 void begin(){
   if(!nv)return;
   if(memory.getBytesLength("fitQ1")==sizeof box)memory.getBytes("fitQ1",&box,sizeof box);
   if(box.count>64 || box.token[64])box=Outbox{};
-  if(box.linked&&memory.getBytesLength("fitP1")==sizeof plan)memory.getBytes("fitP1",&plan,sizeof plan);
+  // Formato antigo da ficha (linhas de 64 bytes): sai da NVS; a próxima sincronização baixa de novo.
+  if(memory.getBytesLength("fitP1"))memory.remove("fitP1");
+  if(box.linked)loadPlan(memory,plan,cursor);
   waterDay=cfg.day;
-  if(plan.count<0||plan.count>48||plan.goal<=0)plan=Plan{};
 }
 void randomHex(char *out,int words){
   for(int i=0;i<words;i++)snprintf(out+i*8,9,"%08lx",(unsigned long)esp_random());
@@ -59,14 +66,17 @@ bool enqueue(EventRow row){
 }
 void drink(bool undo,Tick n){
   EventRow item={};
+  char cup[17];strcpy(cup,box.lastCup);
+  const uint32_t day=box.cupDay;
   if(undo){
     if(!box.lastCup[0]||box.cupDay!=today()){notice("Sem copo do Mini",DRY,n);return;}
-    strcpy(item.id,box.lastCup);item.kind='u';
-  }else{randomHex(item.id,2);item.kind='w';}
-  if(!enqueue(item))return;
-  if(undo){box.lastCup[0]=0;if(plan.water>=250)plan.water-=250;}
-  else{strcpy(box.lastCup,item.id);box.cupDay=today();plan.water+=250;assist.drink(n);}
-  cfg.cups=min(100,plan.water/250);assist.changed=true;save();
+    strcpy(item.id,box.lastCup);item.kind='u';box.lastCup[0]=0;
+  }else{randomHex(item.id,2);item.kind='w';strcpy(box.lastCup,item.id);box.cupDay=today();}
+  // Uma gravação só: o copo entra na fila já com o último copo do dia atualizado.
+  if(!enqueue(item)){strcpy(box.lastCup,cup);box.cupDay=day;return;}
+  if(undo){if(plan.water>=250)plan.water-=250;}
+  else{plan.water+=250;assist.drink(n);}
+  cfg.cups=min(100,plan.water/250);assist.changed=true;
   notice(undo?"-250 ml":plan.water>=plan.goal?"Meta atingida!":"+250 ml",HAPPY,n);
 }
 void wake(){
@@ -105,10 +115,11 @@ void strike(Tick n){
 }
 void accept(bool ok,Tick n){
   failed=true;
-  if(!ok){if(sending)strike(n);return;}
+  // Sem resposta: grava as confirmações pendentes antes de o Mini poder dormir sem rede.
+  if(!ok){if(unsaved)save();if(sending)strike(n);return;}
   if(!strcmp(response,"revoked")){
     if(box.count){blocked=true;notice("Vinculo revogado",DRY,n);return;}
-    box=Outbox{};plan=Plan{};save();memory.remove("fitP1");
+    box=Outbox{};plan=Plan{};save();memory.remove(PLAN_KEY);memory.remove(CURSOR_KEY);cursor=Cursor{};
     remaining=0;edit=0;pin[0]=0;notice("Desvinculado",DRY,n);return;
   }
   if(sending){
@@ -119,7 +130,8 @@ void accept(bool ok,Tick n){
     strikes=0;
     if(!strcmp(response,"record"))notice("Novo recorde!",STAR,n);
     if(!strcmp(response,"cardio"))notice("Cardio feito!",PROUD,n);
-    memmove(box.rows,box.rows+1,(--box.count)*sizeof(EventRow));save();
+    memmove(box.rows,box.rows+1,(--box.count)*sizeof(EventRow));
+    if(ackSaveDue(box.count,unsaved))save();
     urgent=true;failed=false;return;
   }
   if(!box.linked&&!pairing)return;
@@ -142,9 +154,12 @@ void accept(bool ok,Tick n){
   else if(start)notice("Bora treinar!",FOCUSED,n);
   else if(p->water>=p->goal&&plan.water<plan.goal)notice("Meta de agua!",HAPPY,n);
   if(start&&page==FACE&&!taskDue&&!assist.pending&&phone::pin<0&&!life.sleeping(hour))page=PLAYER;
-  if(memcmp(&plan,p,sizeof plan)){
-    plan=*p;
-    if(memory.putBytes("fitP1",&plan,sizeof plan)!=sizeof plan)notice("Ficha so na RAM",DRY,n);
+  // Séries mudaram: grava já. Só números do painel: no máximo a cada 30 min.
+  const bool rows=rowsChanged(plan,*p),panel=memcmp(&plan,p,sizeof plan);
+  plan=*p;
+  if(rows||(panel&&(!planSavedAt||n-planSavedAt>=PANEL_SAVE_MS))){
+    if(savePlan(memory,plan,cursor))planSavedAt=n;
+    else notice("Ficha so na RAM",DRY,n);
   }
   delete p;
   waterDay=today();
@@ -208,8 +223,7 @@ void action(Event e,Tick n){
   if(!enqueue(item))return;
   adjusted=false;
   remaining=plan.left>1?r.rest*1000u:0;paused=false;previousTick=n;
-  memmove(plan.row,plan.row+1,(--plan.count)*sizeof(Row));plan.left--;
-  memory.putBytes("fitP1",&plan,sizeof plan);
+  consume(memory,plan,cursor);
   notice(extra.sarcasm>=60?"Mais uma, fera!":"Boa serie!",PROUD,n);
 }
 void draw(Tick n){
