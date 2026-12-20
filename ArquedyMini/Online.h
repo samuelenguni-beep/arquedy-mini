@@ -237,6 +237,13 @@ template<size_t N> bool postSnapshot(const char *url,const char *auth,const char
 #include "AgendaSync.h"
 #include "PersonaSync.h"
 void worker(void* param){
+#if defined(ARQ_API_URL) && defined(ARQ_API_TOKEN)
+  if((intptr_t)param==TOTAL+2){
+    bool ok=postSnapshot(fit::url,"Bearer " ARQ_API_TOKEN,fit::request,fit::response);
+    completed.store(ok?1:-1);
+    vTaskDelete(nullptr);return;
+  }
+#endif
 #if defined(ARQ_LIFE_URL) && defined(ARQ_LIFE_TOKEN)
   if((intptr_t)param==TOTAL+1){
     bool ok=postSnapshot(ARQ_LIFE_URL,"Bearer " ARQ_LIFE_TOKEN,letters::payload,letters::response);
@@ -267,9 +274,12 @@ void request(int id,Tick n){
   manual=id;notice("Solicitado",CURIOUS,n,1000);
 }
 void tick(Tick n){
-  if(fetchBusy && (page==PAIR || phone::protecting(n)))pauseFetch=true;
+  if(fetchBusy && ((ARQ_BLE && page==PAIR) || phone::protecting(n)))pauseFetch=true;
   int outcome=completed.exchange(0);
   if(outcome)bootC3::mark(bootC3::STEP_READY);
+  if(outcome && current==TOTAL+2){
+    fit::accept(outcome>0,n);current=-1;fetchBusy=false;lastRequest=n;return;
+  }
   if(outcome==-2){
 #ifdef ARQ_API_URL
     delete[] body;body=nullptr;
@@ -316,7 +326,7 @@ void tick(Tick n){
     rainPending=false;lastWarning=n;bell("Chuva possivel em 1h",n);
   }
   if(phone::protecting(n) || fetchBusy || !wifi || !onlineMode || ap || !synced || time(nullptr)<1700000000 ||
-     busyWeb(n) || n<5000 || n-lastRequest<1400 || page==GAMES || page==PAIR ||
+     busyWeb(n) || n<5000 || n-lastRequest<1400 || page==GAMES || (ARQ_BLE && page==PAIR) ||
      page==POWER_OFF || page==HIBERNATE || phone::pin>=0 || (phone::linked() && !phone::secure))return;
   int id=manual;
 #ifdef ARQ_API_URL
@@ -335,6 +345,7 @@ void tick(Tick n){
 #if defined(ARQ_LIFE_URL) && defined(ARQ_LIFE_TOKEN)
   if(id<0 && letters::wants(n)){letters::prepare(n);id=TOTAL+1;}
 #endif
+  if(id<0 && fit::prepare(n))id=TOTAL+2;
   if(id<0)return;
   manual=-1;
   // Release the optional 8 KiB diff buffer before TLS, even on fragmented heaps.
