@@ -1,5 +1,6 @@
 #pragma once
 // Inside ui. One NVS record, independent of the pet and its backup.
+#include "Dimmer.h"
 struct Backlight {
   unsigned brightness=100,timeout=300;
   bool automatic=true,suppress=false;
@@ -14,7 +15,25 @@ struct Backlight {
 #endif
   }
   int pwm()const{return (brightness*255+50)/100;}
-  void wake(Tick n){last=n;apply(pwm());}
+  // Subida gradual ao acordar (Dimmer.h): parte de from no instante rampAt.
+  bool waking=false;
+  int from=0;
+  Tick rampAt=0;
+  // Brilho cheio na hora: partida e prévia do ajuste de brilho.
+  void show(Tick n){last=n;waking=false;apply(pwm());}
+  // Atividade: reinicia a contagem e sobe devagar até o brilho escolhido.
+  void wake(Tick n){
+    last=n;
+    if(level<0||level>pwm()){show(n);return;}
+    if(!waking&&level<pwm()){waking=true;from=level;rampAt=n;}
+  }
+  // Aplica o menor entre a subida do despertar e a descida da inatividade.
+  void step(Tick n){
+    int up=pwm();
+    if(waking){up=dimmer::rise(from,pwm(),n-rampAt);if(up>=pwm())waking=false;}
+    const int down=automatic?dimmer::idle(pwm(),n-last,timeout*1000):pwm();
+    apply(up<down?up:down);
+  }
   void begin(Tick n){
     uint32_t pref=300100;
     if(nv && memory.getBytesLength("lightC3")==sizeof pref &&
@@ -24,7 +43,7 @@ struct Backlight {
         brightness=b;timeout=t;automatic=pref<1000000;
       }
     }
-    wake(n);
+    show(n);
   }
   bool save(){
     uint32_t pref=timeout*1000+brightness+(automatic?0:1000000);
@@ -35,22 +54,19 @@ struct Backlight {
     // Consume the entire wake gesture, including a held button or chord.
     if(!level && (a || b)){suppress=true;keys=Keys{};lastInput=n;}
     if(suppress){
-      wake(n);
+      wake(n);step(n);
       if(a || b)released=n;
       else if(n-released>=32)suppress=false;
       return NONE;
     }
     Event e=keys.read(a,b,n);
     if(a || b || e!=NONE || keepOn || !automatic)wake(n);
-    else if(level){
-      Tick idle=n-last,off=timeout*1000;
-      apply(idle>=off?0:idle>=off/2?(pwm()+1)/2:pwm());
-    }
+    step(n);
     return e;
   }
   Tick released=0;
   void hibernate(){
-    apply(0);
+    waking=false;apply(0);
 #ifdef ARDUINO_ARCH_ESP32
     // Keep the transistor off when LEDC and the digital domain power down.
     pinMode(BACKLIGHT_PIN,OUTPUT);

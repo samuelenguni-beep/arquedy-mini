@@ -47,7 +47,7 @@ Antes de atualizar, exporte o progresso em **Painel → Dados** e guarde o seu `
 |---|---|
 | Brilho | 10 a 100% em passos de 10%. Depois de 100%, volta a 10%. |
 | Apagar em | 30, 60, 120 ou 300 segundos |
-| Automático | Reduz o brilho à metade na metade do prazo e apaga ao final. Desative para manter o brilho fixo. |
+| Automático | 8 s antes do prazo o brilho desce suavemente até cerca de 25% em 5 s e apaga nos 3 s seguintes. Ao acordar, sobe de 0 ao brilho escolhido em 10 s (um botão no meio da descida volta a subir dali). Desative para manter o brilho fixo. |
 
 A configuração inicial usa 100%, 300 s e automático ligado. A placa grava as mudanças na memória local. O primeiro aperto com a tela apagada só desperta, mesmo ao segurar ou apertar os dois botões. Solte antes de dar o próximo comando. As contagens continuam. Jogos em andamento e alertas que exigem resposta mantêm a tela acesa. **Hibernar** interrompe o processamento e desliga o GPIO de iluminação até o despertar programado ou reinício.
 

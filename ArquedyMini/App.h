@@ -337,7 +337,7 @@ void action(Event e,Tick n){
       if(cursor==0)screen.brightness=screen.brightness%100+10;
       if(cursor==1)screen.nextTimeout();
       if(cursor==2)screen.automatic=!screen.automatic;
-      screen.wake(n);
+      screen.show(n);
       if(!screen.save())notice("Erro ao salvar",SAD,n);
     }
   }else if(page==ENERGY){
