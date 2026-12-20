@@ -15,15 +15,7 @@ struct Outbox {
   bool linked=false;
   EventRow rows[64]={};
 };
-struct Row {
-  char id[17],name[20];
-  int set,total,grams,qty,rest,cardio;
-};
-struct Plan {
-  char session[17]={},message[181]={};
-  int water=0,goal=2000,total=0,level=1,week=0,days=0,minutes=0,kg=0,target=0,first=0,left=0,count=0;
-  Row row[48]={};
-};
+#include "FitWire.h"
 Outbox box;
 Plan plan;
 bool pairing=false,urgent=false,failed=false,blocked=false,sending=false;
@@ -106,17 +98,6 @@ bool prepare(Tick n){
   return false;
 #endif
 }
-bool parse(Plan &p,int &generation){
-  char *saveLine=nullptr,*line=strtok_r(response,"\n",&saveLine);
-  if(!line||sscanf(line,"fit|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%16[^|]|%d|%d|%180[^\n]",
-    &generation,&p.water,&p.goal,&p.total,&p.level,&p.week,&p.days,&p.minutes,&p.kg,&p.target,&p.first,p.session,&p.left,&p.count,p.message)!=15||
-    p.count<0||p.count>48||p.goal<250||p.level<1||p.level>10)return false;
-  for(int i=0;i<p.count;i++){
-    auto &r=p.row[i];line=strtok_r(nullptr,"\n",&saveLine);
-    if(!line||sscanf(line,"%16[0-9a-f]|%d|%d|%d|%d|%d|%d|%19[^\n]",r.id,&r.set,&r.total,&r.grams,&r.qty,&r.rest,&r.cardio,r.name)!=8||strlen(r.id)!=16)return false;
-  }
-  line=strtok_r(nullptr,"\n",&saveLine);return line&&!strcmp(line,"end");
-}
 // Envio da fila sem resposta válida. Depois de várias seguidas a fila para e libera o descarte.
 void strike(Tick n){
   if(++strikes<MAX_STRIKES)return;
@@ -148,7 +129,7 @@ void accept(bool ok,Tick n){
   if(box.count||edit){urgent=true;return;}
   Plan *p=new(std::nothrow) Plan();
   int generation=0;
-  if(!p||!parse(*p,generation)){delete p;return;}
+  if(!p||!parse(response,*p,generation)){delete p;return;}
   // Mantém o ajuste feito no Mini enquanto a mesma série segue em primeiro na ficha.
   if(adjusted&&plan.count&&p->count&&!strcmp(plan.session,p->session)&&!strcmp(plan.row[0].id,p->row[0].id)){
     p->row[0].qty=plan.row[0].qty;p->row[0].grams=plan.row[0].grams;

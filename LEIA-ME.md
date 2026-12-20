@@ -114,7 +114,7 @@ A avança, B confirma, A por 1 s volta ao rosto e ambos por 2 s abrem cores. O c
 - **Personalidade** combina 72 frases-base com três finais, totalizando 216 variações. O pet observa os períodos de interação em faixas de quatro horas. As fases ponderam afinidade, atividades e preferência de sarcasmo. Datas especiais incluem Natal, Ano-Novo e 1º de abril.
 - **Treino** começa com a primeira série em A. B curto controla o descanso. Segure B por 1 s e solte antes de 3 s para encerrar e registrar a sessão. O histórico não identifica exercícios nem carga. **Foco automático** alterna ciclos com pausas de 5 minutos, ou 15 após quatro ciclos. Durante a pausa, B pula e B por 3 s interrompe a sequência.
 - **Energia**. Nos dois modos, o modem Wi-Fi usa economia mínima para coexistir com o BLE. Em modo portátil, a tela do rosto passa de 20 para 10 quadros/s e o Wi-Fi pode ser desligado após a sincronização. Durante o sono são 5 quadros/s. A luz de fundo usa PWM no GPIO 6. A detecção de USB e bateria depende de confirmação do circuito. O LED do GPIO 11 indica conclusões de foco e descanso. Desative o automático em Tela para manter o visor aceso.
-- **Sistema** mostra RAM livre, flash, RSSI e estado do armazenamento. ArquedyMini/README.md detalha as demais funções.
+- **Sistema** mostra RAM livre, o pior caso de RAM durante HTTPS desde que ligou (livre / maior bloco), RSSI do Bluetooth e as entradas livres e usadas da NVS, com o estado do armazenamento. ArquedyMini/README.md detalha as demais funções.
 
 ## Ponte opcional para IA e status
 

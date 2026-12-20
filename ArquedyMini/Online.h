@@ -11,6 +11,15 @@ struct Report {
   void set(const char *s,int v=0){stage=s;code=v;}
 };
 Report pendingReport;
+// Menor RAM livre e menor bloco vistos com a conexão HTTPS aberta (TLS já negociado).
+// Só na RAM: zera ao reiniciar e nunca grava na flash. 0 = nenhuma conexão ainda.
+std::atomic<uint32_t> httpsFree{0},httpsBlock{0};
+void sampleHttps(){
+  uint32_t f=ESP.getFreeHeap(),b=ESP.getMaxAllocHeap(),o=httpsFree.load();
+  if(!o||f<o)httpsFree.store(f);
+  o=httpsBlock.load();
+  if(!o||b<o)httpsBlock.store(b);
+}
 struct Cache {
   Report report;
   Batch data;
@@ -147,6 +156,7 @@ bool download(Source id,int year){
 #endif
     }
     if(opened==ESP_OK){
+      sampleHttps();
       esp_http_client_set_timeout_ms(client,5500);
       auto length=esp_http_client_fetch_headers(client);
       int status=esp_http_client_get_status_code(client);
@@ -201,6 +211,7 @@ bool download(Source id,int year){
         else pendingReport.set("Dados invalidos",size);
       }
 #endif
+      sampleHttps();
       esp_http_client_close(client);
     }
   }
@@ -222,6 +233,7 @@ template<size_t N> bool postSnapshot(const char *url,const char *auth,const char
   if(esp_http_client_set_header(client,"Authorization",auth)==ESP_OK &&
      esp_http_client_set_header(client,"Content-Type","text/plain")==ESP_OK &&
      esp_http_client_open(client,len)==ESP_OK){
+    sampleHttps();
     if(esp_http_client_write(client,payload,len)==len && esp_http_client_fetch_headers(client)>=0 &&
        esp_http_client_get_status_code(client)==200){
       int k=esp_http_client_read_response(client,response,sizeof response-1);
@@ -229,6 +241,7 @@ template<size_t N> bool postSnapshot(const char *url,const char *auth,const char
         response[k]=0;ok=true;
       }
     }
+    sampleHttps();
     esp_http_client_close(client);
   }
   esp_http_client_cleanup(client);

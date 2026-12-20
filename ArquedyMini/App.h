@@ -14,6 +14,7 @@
 #include <esp_sleep.h>
 #include <driver/gpio.h>
 #include <esp_sntp.h>
+#include <nvs.h>
 #endif
 #include "BootC3.h"
 #include "Persona.h"
@@ -589,10 +590,19 @@ void draw(Tick n){
       case DIAG:
 #if ARQ_WEB
         snprintf(b,sizeof b,"RAM %lu KB",(unsigned long)ESP.getFreeHeap()/1024);textLine(b,32);
-        snprintf(b,sizeof b,"Flash %lu MB",(unsigned long)ESP.getFlashChipSize()/1048576);textLine(b,49);
+        // Pior caso das conexões HTTPS desde que ligou (RAM livre / maior bloco).
+        {unsigned long f=online::httpsFree.load()/1024,k=online::httpsBlock.load()/1024;
+        if(f)snprintf(b,sizeof b,"HTTPS min %lu/%lu KB",f,k);
+        else snprintf(b,sizeof b,"HTTPS min -");
+        textLine(b,49);}
 #endif
         snprintf(b,sizeof b,"BLE %d dBm",int(phone::signalDb));textLine(phone::secure?b:"BLE offline",65);
-        textLine(saveFailed||moreError||configError||personaError||agendaError?"Erro NVS":"NVS OK",81,gold);
+        // Entradas da NVS: só leitura, atualizada a cada 5 s enquanto a tela está aberta.
+        {static nvs_stats_t st={};static Tick nvsAt=0;static bool nvsRead=false;
+        if(!nvsRead||n-nvsAt>=5000){if(nvs_get_stats(nullptr,&st)!=ESP_OK)st=nvs_stats_t{};nvsAt=n;nvsRead=true;}
+        snprintf(b,sizeof b,"%s liv %u usa %u",saveFailed||moreError||configError||personaError||agendaError?"Erro NVS":"NVS",
+          unsigned(st.free_entries),unsigned(st.used_entries));
+        textLine(b,81,gold);}
         textLine(extra.portable?"Portatil":"Mesa",98,cyan);
         textLine(bootC3::reason,113,muted);break;
       case CLOCK:clockCard(n);break;
