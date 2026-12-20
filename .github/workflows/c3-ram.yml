@@ -6,6 +6,7 @@ on:
       - 'tests/c3_canvas.cpp'
       - 'tests/night_schedule.cpp'
       - 'tests/fit_contract.cpp'
+      - 'tests/fit_store.cpp'
       - 'tests/fixtures/**'
       - '.github/workflows/c3-ram.yml'
 permissions:
@@ -22,10 +23,12 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror tests/night_schedule.cpp -o /tmp/night
           /tmp/night
-      - name: Verificar o contrato Ritmo -> Mini (parse do Fit)
+      - name: Verificar o contrato Ritmo -> Mini e a gravação do Fit
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined tests/fit_contract.cpp -o /tmp/fit
           /tmp/fit tests/fixtures
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined tests/fit_store.cpp -o /tmp/fitstore
+          /tmp/fitstore tests/fixtures
       - name: Verificar os pixels e o uso do quadro auxiliar
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -no-pie tests/c3_canvas.cpp -o /tmp/canvas
