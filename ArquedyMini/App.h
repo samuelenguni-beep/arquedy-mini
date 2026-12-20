@@ -103,7 +103,7 @@ int tab=PET_TAB;
 int weekdayIndex=-1;
 Tick awardAt=0;
 int awardId=-1;
-const char *items[]={"Olhos","Menu","Relogio","Cronometro","Painel","Jogos","Foco","Treino","Bluetooth","Musica / iOS","Temporizador","Hidratacao","Alarmes","Voltas","Ajustes","Meu pet","Cor dos olhos","Tamanho","Missoes","Conquistas","Acessorios","Diario","Expressoes","Colecao","Semana","Sistema","Volume","Energia","Hibernar","Desligar","Clima","Sao Paulo FC","Noticias","Tela","Tarefas","Casa","Personalidade","Carta"};
+const char *items[]={"Olhos","Menu","Relogio","Cronometro","Painel","Jogos","Foco","Treino","Ritmo","Treino Ritmo","Temporizador","Hidratacao","Alarmes","Voltas","Ajustes","Meu pet","Cor dos olhos","Tamanho","Missoes","Conquistas","Acessorios","Diario","Expressoes","Colecao","Semana","Sistema","Volume","Energia","Hibernar","Desligar","Clima","Sao Paulo FC","Noticias","Tela","Tarefas","Casa","Personalidade","Carta"};
 static_assert(sizeof items/sizeof *items==COUNT,"menu");
 int selected=CLOCK, hour=-1, minuteOfHour=0;
 bool dirty=false, wifi=false, saveFailed=false;
@@ -161,10 +161,11 @@ void textLine(const char*,int,uint16_t=white,int=1);
 #include "Portal.h"
 #include "Power.h"
 void scroll(const char*,int,Tick);
+#include "Fit.h"
 #include "Online.h"
 void gameAction(Tick n,Event e){
   if(game.phase==Arcade::PICK){
-    if(e==A)game.id=(game.id+1)%8;
+    if(e==A)game.id=(game.id+1)%10;
     if(e==B)game.begin(n,dice());
   }else if(game.phase==Arcade::RESULT){
     if(e==A)game.phase=Arcade::PICK;
@@ -221,7 +222,9 @@ void action(Event e,Tick n){
     if(e==B || e==BACK || e==BOTH)visit=HOME_FACE;
     if(e!=BOTH)return;
   }
+  if((page==PAIR||page==PLAYER)&&e!=BACK){fit::action(e,n);return;}
   if(e==BACK){
+    fit::edit=0;
     duration=0;
     if(page==GAMES){
       if(game.phase==Arcade::RESULT)notice(game.won?"Mandou bem!":"Foi por pouco!",game.won?PROUD:SAD,n);
@@ -261,7 +264,8 @@ void action(Event e,Tick n){
         if(visit==MAIL && persona.unread){persona.unread=0;personaDirty=true;}
         page=FACE;tab=PET_TAB;
       }
-      if(page==PLAYER && !phone::enabled)page=PAIR;
+      if(page==PLAYER && !fit::box.linked)page=PAIR;
+      if(page==PAIR||page==PLAYER){fit::changedSlide=n;fit::edit=fit::slide=0;if(fit::box.linked)fit::wake();}
       assist.edit=0;assist.index=0;
       if(page==STORE)cursor=life.gear;
       if(page==STYLES)cursor=extra.style;
@@ -334,6 +338,7 @@ void action(Event e,Tick n){
     if(e==RESET)notice(w.clear()?"Zerado":"Pause primeiro",DRY,n);
   }else if(page==WATER){
     if(e==A)page=MENU;
+    if(fit::box.linked&&(e==B||e==HOLD)){fit::drink(e==HOLD,n);return;}
     if(e==B){assist.drink(n);notice(cfg.cups==cfg.waterGoal?"Meta atingida!":"+250 ml",HAPPY,n);}
     if(e==HOLD && cfg.cups){cfg.cups--;assist.changed=true;notice("-250 ml",DRY,n);}
   }else if(page==LAPS){
@@ -602,42 +607,7 @@ void draw(Tick n){
         timerText(assist.restLimit()-rest.total);
         textLine("A Serie + descanso",80,cyan);textLine("B 1s Salvar treino",101);break;
       case PLAYER:
-        if(phone::ready){
-          if(phone::hid){textLine("Controle de midia",36);textLine("Sem metadados",56,muted);}
-          else{
-            scroll(track.title[0]?track.title:"Sem titulo",36,n);scroll(track.artist,52,n);
-            if(track.duration){
-              g.fillRect(8,82,112,3,0x2104);
-              g.fillRect(8,82,int(uint64_t(track.elapsed(n))*112/track.duration),3,cyan);
-            }
-            textLine(track.playing?"Tocando":"Em pausa",70,cyan);
-          }
-          textLine("A Proxima  B Play",93);textLine("B 1s Anterior",108,muted);
-        }else{
-          textLine(!phone::enabled?"BLE indisponivel":phone::secure?phone::progress():phone::linked()?"Conectando...":"Ajustes > Bluetooth",46);
-          textLine(phone::name(),68,cyan);textLine("A 1s voltar",102,muted);
-        }break;
-      case PAIR:
-#if ARQ_BLE
-        if(!phone::enabled){
-          textLine(radioOnly?"Teste sem WiFi":"Escolha o modo",27);
-          textLine("B iPhone / AMS",44,cyan);textLine("A Controle HID",59);
-          textLine("B 1s ANCS + AMS",74,gold);
-          textLine(queued!=radio::OFF?"Aguarde rede":phone::stage==12?"Erro ao iniciar":"A 1s voltar",94,muted);
-        }else{
-          textLine(phone::name(),21,cyan);
-          textLine(phone::reselect?"Trocando...":phone::progress(),33);
-          snprintf(b,sizeof b,"N%d E%d U%d",int(phone::attempts),int(phone::stage),int(phone::lastStage));textLine(b,46,gold);
-          snprintf(b,sizeof b,"G%d F%d C%d",phone::monitor?int(phone::gapCount):-1,int(phone::gapError),int(phone::encStatus));textLine(b,58,gold);
-          snprintf(b,sizeof b,"S%d D%d",int(phone::securityCode),phone::statusCode());textLine(b,70,gold);
-          snprintf(b,sizeof b,"A%d R%d X%d T%d",int(phone::advertising),int(phone::advRestarts),int(phone::advError),int(phone::ancsReady));textLine(b,82,cyan);
-          textLine(phone::linked()?"A Menu  B Musica":"A Menu  B 1s Perfis",95);
-          textLine("B 3s Limpar pares",110,muted);
-        }
-#else
-        textLine("Sem BLE",55);
-#endif
-        break;
+      case PAIR:fit::draw(n);break;
       case COUNTDOWN:
         textLine("A +1m   B 1s +10m",28,muted);
         timerText(assist.timerLimit()-assist.timer.total);
@@ -652,6 +622,11 @@ void draw(Tick n){
         }
         textLine("A Prox    B Menu",105,muted);break;
       case WATER:{
+        if(fit::box.linked){
+          snprintf(b,sizeof b,"%d ml",fit::plan.water);textLine(b,31,white,2);
+          snprintf(b,sizeof b,"Meta %d ml",fit::plan.goal);textLine(b,57,cyan);
+          textLine("B +250 ml",80);textLine("B 1s Desfazer",99);break;
+        }
         snprintf(b,sizeof b,"%u ml",unsigned(cfg.cups*250));textLine(b,32,white,2);
         snprintf(b,sizeof b,"Meta %u ml",unsigned(cfg.waterGoal*250));textLine(b,55,cyan);
         int width=cfg.cups>=cfg.waterGoal?100:100*cfg.cups/cfg.waterGoal;
@@ -722,11 +697,14 @@ void draw(Tick n){
       default:break;
     }
   }
+  if(note && code<0 && (page==PAIR||page==PLAYER)&&!assist.pending&&!taskDue&&duration>=2000&&n-noticed<1200){
+    g.fillScreen(0);eyes(reaction,n);
+  }
   if(note && code<0){
     int y=page==FACE?100:105;
     g.fillRoundRect(2,y,124,14,4,cardBlue);scroll(message,y+3,n-noticed);
   }
-  if(keys.b.down && !keys.chord && (page==CHRONO || page==POMODORO || page==COUNTDOWN || page==PAIR || page==GYM || page==HIBERNATE || page==POWER_OFF)){
+  if(keys.b.down && !keys.chord && (page==CHRONO || page==POMODORO || page==COUNTDOWN || page==GYM || page==HIBERNATE || page==POWER_OFF)){
     Tick d=n-keys.b.since;
     g.fillRect(0,124,d>=3000?128:d*128/3000,4,gold);
   }
@@ -748,7 +726,7 @@ inline void appBegin(){
   SPI.begin(CLK_PIN,-1,MOSI_PIN,CS_PIN);
   lcd.initR(INITR_144GREENTAB);lcd.setRotation(0);lcd.fillScreen(0);
   bootC3::mark(bootC3::STEP_STORAGE);
-  g.setTextWrap(false);load();screen.begin(millis());
+  g.setTextWrap(false);load();fit::begin();screen.begin(millis());
 #if ARQ_WEB
   setenv("TZ","BRT3",1);tzset();setupPortal();
   radioOnly=!digitalRead(KEY_B);
@@ -799,7 +777,7 @@ inline void appTick(){
     }
   }
 #endif
-  networkTick(n);n=millis();online::tick(n);
+  fit::tick(n);networkTick(n);n=millis();online::tick(n);
 #endif
   if(page==GAMES && (taskDue || assist.pending || phone::pin>=0))game.pause(n-gameTick);
   gameTick=n;
@@ -948,7 +926,7 @@ inline void appTick(){
     dirty=true;commit(n);
   }
   if(ending){finishPower(n);return;}
-  checkNight(n);
+  if(!fit::holdNight(n))checkNight(n);
   if(parked)return;
   if(clearing && n-lastInput>12000)clearing=false;
   if(page==MENU && n-lastInput>=18000)page=FACE;

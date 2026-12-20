@@ -5,7 +5,7 @@
 #define ARQ_SSID ""
 #define ARQ_PASSWORD ""
 #endif
-#define ARQ_BLE 1
+#define ARQ_BLE 0
 #define ARQ_LED 1
 #define ARQ_WEB 1
 constexpr int CS_PIN=2, DC_PIN=0, RST_PIN=5, MOSI_PIN=4, CLK_PIN=3;
