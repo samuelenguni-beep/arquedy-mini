@@ -4,6 +4,7 @@ on:
     paths:
       - 'ArquedyMini/**'
       - 'tests/c3_canvas.cpp'
+      - 'tests/night_schedule.cpp'
       - '.github/workflows/c3-ram.yml'
 permissions:
   contents: read
@@ -15,6 +16,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verificar hibernação diária e alarmes
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror tests/night_schedule.cpp -o /tmp/night
+          /tmp/night
       - name: Verificar os pixels e o uso do quadro auxiliar
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -no-pie tests/c3_canvas.cpp -o /tmp/canvas
