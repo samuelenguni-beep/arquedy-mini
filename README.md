@@ -33,7 +33,7 @@ Um rosto animado ocupa o display de 1,44″. Dois botões controlam o pet, os jo
 
 Todos os dias às 23h, o aparelho salva o estado e entra em sono profundo até as 5h da manhã seguinte, no horário de Brasília. A regra funciona em Mesa e Portátil. Se o relógio ficar válido durante a madrugada, o aparelho calcula apenas o tempo restante. Sem data válida, continua ligado. Para mudar a agenda, edite a tabela `nights` em `ArquedyMini/Night.h` antes de compilar.
 
-A rotina aguarda um minuto sem interação e respeita jogos em andamento, contadores ativos, alertas, pareamento com PIN e operações de rede em andamento. Um alarme habilitado ou tarefa prevista até as 5h mantém a placa acordada até o atendimento. Com menos de um minuto restante, o aparelho fica acordado. A hibernação manual mantém os tempos anteriores e pode atravessar alertas.
+A rotina aguarda um minuto sem interação e respeita jogos em andamento, contadores ativos, alertas, pareamento com PIN e operações de rede em andamento. No Arquedy Fit, espera o descanso, o código de vínculo, dez minutos depois da última ação no Treino Ritmo e o envio da fila enquanto houver Wi-Fi. Um alarme habilitado ou tarefa prevista até as 5h mantém a placa acordada até o atendimento. Com menos de um minuto restante, o aparelho fica acordado. A hibernação manual mantém os tempos anteriores e pode atravessar alertas.
 
 Apagar a tela só desliga a iluminação e reduz o trabalho de desenho. No sono profundo, o programa fica suspenso até o temporizador despertar a placa. O horário pode variar com a precisão do relógio interno e a duração da inicialização.
 

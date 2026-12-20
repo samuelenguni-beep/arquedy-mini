@@ -32,6 +32,11 @@ int edit=0,slide=0;
 Tick attempt=0,remaining=0,previousTick=0,startedPair=0,changedSlide=0;
 uint32_t waterDay=0;
 bool paused=false;
+// adjusted: carga ou quantidade da primeira série mudou no Mini e ainda não foi confirmada.
+bool adjusted=false;
+// Última ação no Treino Ritmo, fim de descanso ou sessão recebida. 0 = nenhuma.
+Tick activeAt=0;
+constexpr Tick NIGHT_GUARD=600000;
 uint32_t today(){return (time(nullptr)+UTC_OFFSET)/86400;}
 bool save(){
   if(nv && memory.putBytes("fitQ1",&box,sizeof box)==sizeof box)return true;
@@ -134,9 +139,13 @@ void accept(bool ok,Tick n){
   Plan *p=new(std::nothrow) Plan();
   int generation=0;
   if(!p||!parse(*p,generation)){delete p;return;}
+  // Mantém o ajuste feito no Mini enquanto a mesma série segue em primeiro na ficha.
+  if(adjusted&&plan.count&&p->count&&!strcmp(plan.session,p->session)&&!strcmp(plan.row[0].id,p->row[0].id)){
+    p->row[0].qty=plan.row[0].qty;p->row[0].grams=plan.row[0].grams;
+  }else adjusted=false;
   if(strcmp(plan.session,p->session)){remaining=0;paused=false;}
   bool start=strcmp(plan.session,p->session)&&p->count;
-  if(start){lastInput=n;edit=0;}
+  if(start){lastInput=n;activeAt=n;edit=0;}
   if(p->level>plan.level)notice("Subi de nivel!",STAR,n);
   else if(p->total>plan.total)notice("Orgulho de voce!",PROUD,n);
   else if(start)notice("Bora treinar!",FOCUSED,n);
@@ -164,10 +173,17 @@ void tick(Tick n){
   }
   if(remaining&&!paused){
     Tick dt=n-previousTick;
-    if(dt>=remaining){remaining=0;bell("Fim do descanso",n);}
+    if(dt>=remaining){remaining=0;activeAt=n;bell("Fim do descanso",n);}
     else remaining-=dt;
   }
   previousTick=n;
+}
+// A hibernação noturna espera o descanso, o pareamento, 10 min após a última ação do treino
+// e a fila enquanto ela está sendo enviada. Fila sem rede ou em conflito não impede o sono.
+bool holdNight(Tick n){
+  if((remaining&&!paused)||pairing)return true;
+  if(activeAt&&n-activeAt<NIGHT_GUARD)return true;
+  return box.count&&wifi&&!failed&&!blocked;
 }
 void action(Event e,Tick n){
   if(e==BOTH&&box.linked){drink(false,n);return;}
@@ -180,14 +196,17 @@ void action(Event e,Tick n){
     }
     return;
   }
+  activeAt=n;
   if(blocked)return;
   if(!box.linked||!plan.count){if(e==B)wake();return;}
   Row &r=plan.row[0];
   if(e==HOLD){edit=(edit+1)%(r.cardio?2:3);return;}
   if(edit){
     int delta=e==A?-1:e==B?1:0;
+    const int qty=r.qty,grams=r.grams;
     if(edit==1)r.qty=constrain(r.qty+delta,1,r.cardio?300:100);
     else r.grams=constrain(r.grams+delta*500,0,1000000);
+    if(r.qty!=qty||r.grams!=grams)adjusted=true;
     return;
   }
   if(e==B){if(remaining)paused=!paused;else wake();return;}
@@ -195,6 +214,7 @@ void action(Event e,Tick n){
   if(!r.qty){notice("Ajuste a quantidade",DRY,n);return;}
   EventRow item={};strcpy(item.id,r.id);item.kind='s';item.grams=r.grams;item.qty=r.qty;
   if(!enqueue(item))return;
+  adjusted=false;
   remaining=plan.left>1?r.rest*1000u:0;paused=false;previousTick=n;
   memmove(plan.row,plan.row+1,(--plan.count)*sizeof(Row));plan.left--;
   memory.putBytes("fitP1",&plan,sizeof plan);
