@@ -337,7 +337,7 @@ void tick(Tick n){
 #endif
   if(id<0)return;
   manual=-1;
-  // Release the optional 16 KiB diff buffer before TLS, even on fragmented heaps.
+  // Release the optional 8 KiB diff buffer before TLS, even on fragmented heaps.
   freeFrame();
   pauseFetch=false;current=id;fetchBusy=true;
   pendingReport=Report{};

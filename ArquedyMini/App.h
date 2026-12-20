@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include <new>
 #include <WiFi.h>
 #include <Preferences.h>
 #include <Adafruit_GFX.h>
@@ -746,7 +747,6 @@ inline void appBegin(){
 #endif
   SPI.begin(CLK_PIN,-1,MOSI_PIN,CS_PIN);
   lcd.initR(INITR_144GREENTAB);lcd.setRotation(0);lcd.fillScreen(0);
-  if(!g.getBuffer()){lcd.print("Sem RAM");return;}
   bootC3::mark(bootC3::STEP_STORAGE);
   g.setTextWrap(false);load();screen.begin(millis());
 #if ARQ_WEB
@@ -788,7 +788,6 @@ inline void appBegin(){
 inline void appTick(){
   using namespace ui;
   if(parked){delay(100);return;}
-  if(!g.getBuffer()){delay(100);return;}
   Tick n=millis();
   bootC3::trace.seconds=n/1000;
 #if ARQ_WEB

@@ -56,42 +56,7 @@ void resumeAll(Tick n){
   assist.pending=r.pending;assist.delayed=r.delayed;
   if(!memory.remove("resume1"))notice("Verifique memoria",SAD,n);
 }
-uint8_t *previous=nullptr;
-void freeFrame(){free(previous);previous=nullptr;}
-void sendRun(int start,int end){
-  uint16_t row[128];
-  const auto *pixels=g.getBuffer();
-  for(int i=start;i<end;i++)row[i-start]=g.rgb(pixels[i]);
-  lcd.drawRGBBitmap(start%128,start/128,row,end-start,1);
-}
-void fullFrame(){
-  for(int start=0;start<128*128;start+=128)sendRun(start,start+128);
-}
-void present(){
-  auto *pixels=g.getBuffer();
-  if(!previous){
-    fullFrame();
-#if defined(ARDUINO_ARCH_ESP32)
-    #if ARQ_WEB
-    if(fetchBusy || (onlineMode && !wifi && !ap))return;
-#endif
-    if(ESP.getFreeHeap()<84000)return;
-#endif
-    constexpr size_t frameBytes=128*128;
-    previous=(uint8_t*)malloc(frameBytes);
-    if(previous)memcpy(previous,pixels,frameBytes);
-    return;
-  }
-  for(int y=0;y<128;y++){
-    int i=y*128,end=i+128;
-    while(i<end){
-      if(previous[i]==pixels[i]){i++;continue;}
-      int first=i;
-      do{previous[i]=pixels[i];i++;}while(i<end && previous[i]!=pixels[i]);
-      sendRun(first,i);
-    }
-  }
-}
+#include "DisplayFrame.h"
 bool blocked(Tick n){
 #if ARQ_WEB
   if(fetchBusy || busyWeb(n))return true;
