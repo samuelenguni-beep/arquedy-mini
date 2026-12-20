@@ -12,7 +12,7 @@ Nesta versão o Bluetooth está desligado no C3. Os lugares de Bluetooth e Músi
 
 | Tela | A | B | B por 1 s |
 | --- | --- | --- | --- |
-| Ritmo | Próxima página | Atualizar ou gerar código | — |
+| Ritmo | Próxima página | Atualizar, gerar código ou tentar a fila parada de novo (B por 3 s descarta o primeiro evento dela) | — |
 | Treino Ritmo | Confirmar série ou cardio exibido | Pausar ou retomar descanso, atualizar sem descanso | Editar quantidade, depois carga, depois voltar |
 | Editando | Diminuir | Aumentar | Avançar campo |
 | Hidratação | Menu | +250 ml | Desfazer último copo do Mini no dia |

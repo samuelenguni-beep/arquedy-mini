@@ -34,6 +34,10 @@ uint32_t waterDay=0;
 bool paused=false;
 // adjusted: carga ou quantidade da primeira série mudou no Mini e ainda não foi confirmada.
 bool adjusted=false;
+// silent: a fila parou por falta de resposta (rede, gateway ou Ritmo), não por conflito.
+bool silent=false;
+int strikes=0;
+constexpr int MAX_STRIKES=8; // cerca de 6 min com Wi-Fi, uma tentativa a cada 45 s
 // Última ação no Treino Ritmo, fim de descanso ou sessão recebida. 0 = nenhuma.
 Tick activeAt=0;
 constexpr Tick NIGHT_GUARD=600000;
@@ -113,9 +117,14 @@ bool parse(Plan &p,int &generation){
   }
   line=strtok_r(nullptr,"\n",&saveLine);return line&&!strcmp(line,"end");
 }
+// Envio da fila sem resposta válida. Depois de várias seguidas a fila para e libera o descarte.
+void strike(Tick n){
+  if(++strikes<MAX_STRIKES)return;
+  blocked=silent=true;strikes=0;notice("Fila sem resposta",DRY,n);
+}
 void accept(bool ok,Tick n){
   failed=true;
-  if(!ok)return;
+  if(!ok){if(sending)strike(n);return;}
   if(!strcmp(response,"revoked")){
     if(box.count){blocked=true;notice("Vinculo revogado",DRY,n);return;}
     box=Outbox{};plan=Plan{};save();memory.remove("fitP1");
@@ -125,7 +134,8 @@ void accept(bool ok,Tick n){
     if(!strcmp(response,"different")||!strcmp(response,"closed")||!strcmp(response,"invalid")){
       blocked=true;notice("Revisar fila Fit",DRY,n);return;
     }
-    if(strcmp(response,"ok")&&strcmp(response,"record")&&strcmp(response,"cardio"))return;
+    if(strcmp(response,"ok")&&strcmp(response,"record")&&strcmp(response,"cardio")){strike(n);return;}
+    strikes=0;
     if(!strcmp(response,"record"))notice("Novo recorde!",STAR,n);
     if(!strcmp(response,"cardio"))notice("Cardio feito!",PROUD,n);
     memmove(box.rows,box.rows+1,(--box.count)*sizeof(EventRow));save();
@@ -189,10 +199,11 @@ void action(Event e,Tick n){
   if(e==BOTH&&box.linked){drink(false,n);return;}
   if(page==PAIR){
     if(e==A){slide=(slide+1)%5;changedSlide=n;}
-    if(e==B)wake();
+    // B tenta a fila de novo. Um conflito real volta a parar na primeira resposta.
+    if(e==B){if(blocked){blocked=silent=false;strikes=0;}wake();}
     if(e==RESET&&blocked&&box.count){
       memmove(box.rows,box.rows+1,(--box.count)*sizeof(EventRow));
-      save();blocked=false;urgent=true;notice("Evento descartado",DRY,n);
+      save();blocked=silent=false;strikes=0;urgent=true;notice("Evento descartado",DRY,n);
     }
     return;
   }
@@ -223,10 +234,10 @@ void action(Event e,Tick n){
 void draw(Tick n){
   char b[64];
   if(blocked){
-    textLine("Conflito na fila",26,gold);
+    textLine(silent?"Fila sem resposta":"Conflito na fila",26,gold);
     auto &r=box.rows[0];
     snprintf(b,sizeof b,"%c %u / %.1f kg",r.kind,unsigned(r.qty),r.grams/1000.0);textLine(b,45);
-    textLine("Confira no Ritmo",64);textLine("Em Ritmo: B 3s",85);textLine("descarta 1 evento",100,gold);return;
+    textLine("Confira no Ritmo",64);textLine("Em Ritmo: B tenta",85);textLine("B 3s descarta 1",100,gold);return;
   }
   if(!box.linked){
     textLine("Perfil > Arquedy",30);
