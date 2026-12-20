@@ -113,6 +113,21 @@ Mood reaction=DRY;
 const char *message="";
 constexpr uint16_t white=0xffff, muted=0x9d37, cyan=0x76fb, pink=0xfab6, gold=0xfe29;
 #include "Backlight.h"
+#include "Battery.h"
+Battery battery;
+// Energia automatica: Mesa na tomada, Portatil so na bateria (chave powerAuto na NVS).
+bool powerAuto=false;
+Tick batteryWarnAt=0,batteryTryAt=0;
+// Sobrevive a hibernacao: ao acordar de uma hibernacao por bateria nao ha carencia de 2 min.
+RTC_DATA_ATTR bool batterySleep=false;
+void batteryText(char *b,size_t len,Tick n){
+  if(!battery.valid){snprintf(b,len,"Bat --");return;}
+  if(battery.source==Battery::NO_CELL){snprintf(b,len,"Sem bateria");return;}
+  const int cv=battery.mv/10,h=battery.hoursLeft(n);
+  if(battery.external())snprintf(b,len,"Bat %d.%02dV tomada",cv/100,cv%100);
+  else if(h>=0)snprintf(b,len,"Bat %d.%02dV %d%% %dh",cv/100,cv%100,battery.percent(),h);
+  else snprintf(b,len,"Bat %d.%02dV %d%%",cv/100,cv%100,battery.percent());
+}
 void notice(const char *s,Mood mood,Tick n,Tick length=2600){
   noticed=n;duration=length;message=s;reaction=mood;
 }
@@ -164,6 +179,38 @@ void textLine(const char*,int,uint16_t=white,int=1);
 void scroll(const char*,int,Tick);
 #include "Fit.h"
 #include "Online.h"
+// Le a bateria a cada 2 s (8 amostras), troca Mesa/Portatil no modo automatico, avisa com
+// a bateria fraca e, no nivel critico, grava tudo e hiberna 30 min antes de a tensao cair
+// ao ponto de reiniciar no meio de uma gravacao.
+void batterySample(Tick n){
+#if ARQ_BATTERY
+  long sum=0;
+  for(int i=0;i<8;i++)sum+=analogReadMilliVolts(ARQ_BATTERY_PIN);
+  battery.add(int(sum/8),n);
+#else
+  (void)n;
+#endif
+}
+void batteryTick(Tick n){
+#if ARQ_BATTERY
+  if(battery.valid&&n-battery.sampledAt<Battery::SAMPLE_MS)return;
+  batterySample(n);
+  if(powerAuto&&battery.source!=Battery::SRC_UNKNOWN&&battery.onBattery()!=extra.portable){
+    extra.portable=battery.onBattery();
+    notice(extra.portable?"Bateria: Portatil":"Tomada: Mesa",CURIOUS,n);
+  }
+  if(!battery.low())batteryWarnAt=0;
+  else if(!batteryWarnAt||n-batteryWarnAt>=1800000){batteryWarnAt=n;notice("Bateria fraca",SAD,n);}
+  if(battery.critical(n)&&(!batteryTryAt||n-batteryTryAt>=60000)){
+    batteryTryAt=n;batterySleep=true;
+    notice("Bateria acabando",SAD,n);
+    finishPower(n,time(nullptr)+1800);
+    batterySleep=false; // so chega aqui se nao conseguiu hibernar; tenta de novo em 1 min
+  }
+#else
+  (void)n;
+#endif
+}
 void gameAction(Tick n,Event e){
   if(game.phase==Arcade::PICK){
     if(e==A)game.id=(game.id+1)%10;
@@ -291,9 +338,14 @@ void action(Event e,Tick n){
   }else if(page==ENERGY){
     if(e==HOLD){page=DISPLAY_PREFS;cursor=0;}
     if(e==A){page=HIBERNATE;cursor=0;}
+    // B: Mesa -> Portatil -> Automatico -> Mesa.
     if(e==B){
-      extra.portable=!extra.portable;moreDirty=true;commit(n);
-      if(!nv || moreError)notice("Erro ao salvar",SAD,n);
+      if(powerAuto){powerAuto=false;extra.portable=false;}
+      else if(extra.portable)powerAuto=true;
+      else extra.portable=true;
+      if(powerAuto&&battery.source!=Battery::SRC_UNKNOWN)extra.portable=battery.onBattery();
+      moreDirty=true;commit(n);
+      if(!nv || moreError || memory.putUChar("powerAuto",powerAuto)!=1)notice("Erro ao salvar",SAD,n);
     }
   }else if(page==HIBERNATE || page==POWER_OFF){
     if(e==A && page==HIBERNATE)cursor=(cursor+1)%5;
@@ -512,6 +564,7 @@ void draw(Tick n){
     if(!note && rest.running)current=SWEAT;
     if(!note && pauseClock.running)current=SLEEPY;
     if(!note && assist.timer.running && !focus.running)current=THINK;
+    if(!note && battery.low())current=SLEEPY;
     if(n<1600 && !note)current=n<600?SLEEPY:SURPRISE;
     if(screen.automatic && n-screen.last>=30000 && !focus.running && !note && !track.playing &&
        !assist.timer.running && !rest.running && !pauseClock.running && !life.sleeping(hour))
@@ -568,7 +621,8 @@ void draw(Tick n){
         textLine(screen.automatic?"Automatico: sim":"Automatico: nao",74,cursor==2?cyan:white);
         textLine("A Prox    B Muda",91,muted);break;
       case ENERGY:
-        textLine(extra.portable?"Portatil":"Mesa",30,white,2);
+        textLine(powerAuto?"Automatico":extra.portable?"Portatil":"Mesa",30,white,2);
+        if(powerAuto)textLine(extra.portable?"agora Portatil":"agora Mesa",48,muted);
         textLine("B Trocar modo",61,cyan);
         textLine("A Hibernar",78);textLine("B 1s Tela",94,muted);break;
       case HIBERNATE:
@@ -596,7 +650,11 @@ void draw(Tick n){
         else snprintf(b,sizeof b,"HTTPS min -");
         textLine(b,49);}
 #endif
+#if ARQ_BLE
         snprintf(b,sizeof b,"BLE %d dBm",int(phone::signalDb));textLine(phone::secure?b:"BLE offline",65);
+#else
+        batteryText(b,sizeof b,n);textLine(b,65,battery.low()?gold:white);
+#endif
         // Entradas da NVS: só leitura, atualizada a cada 5 s enquanto a tela está aberta.
         {static nvs_stats_t st={};static Tick nvsAt=0;static bool nvsRead=false;
         if(!nvsRead||n-nvsAt>=5000){if(nvs_get_stats(nullptr,&st)!=ESP_OK)st=nvs_stats_t{};nvsAt=n;nvsRead=true;}
@@ -735,8 +793,18 @@ inline void appBegin(){
 #endif
   SPI.begin(CLK_PIN,-1,MOSI_PIN,CS_PIN);
   lcd.initR(INITR_144GREENTAB);lcd.setRotation(0);lcd.fillScreen(0);
+#if ARQ_BATTERY
+  pinMode(ARQ_BATTERY_PIN,INPUT);
+  analogReadResolution(12);
+  analogSetPinAttenuation(ARQ_BATTERY_PIN,ADC_11db);
+  battery.divisorMilli=int(ARQ_BATTERY_DIVISOR*1000);
+  battery.grace=!batterySleep;batterySleep=false;
+#endif
   bootC3::mark(bootC3::STEP_STORAGE);
   g.setTextWrap(false);load();fit::begin();screen.begin(millis());
+  if(nv)powerAuto=memory.getUChar("powerAuto",0)!=0;
+  batterySample(millis());
+  if(powerAuto&&battery.valid)extra.portable=battery.onBattery();
 #if ARQ_WEB
   setenv("TZ","BRT3",1);tzset();setupPortal();
   radioOnly=!digitalRead(KEY_B);
@@ -936,6 +1004,7 @@ inline void appTick(){
     dirty=true;commit(n);
   }
   if(ending){finishPower(n);return;}
+  batteryTick(n);
   if(!fit::holdNight(n))checkNight(n);
   if(parked)return;
   if(clearing && n-lastInput>12000)clearing=false;

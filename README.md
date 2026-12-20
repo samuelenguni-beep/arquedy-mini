@@ -152,11 +152,20 @@ Em **Painel**, B por 3 s autoriza a atualização de firmware via Wi-Fi por 60 s
 
 | Tela | A curto | B curto | B por 3 s |
 |---|---|---|---|
-| Energia | Abre Hibernar | Alterna entre Mesa e Portátil | — |
+| Energia | Abre Hibernar | Troca o modo: Mesa → Portátil → Automático → Mesa | — |
 | Hibernar | Escolhe 30, 60, 120, 240 ou 480 minutos | **Abre Desligar** | **Salva e hiberna** pelo tempo escolhido |
 | Desligar | Cancela e volta ao rosto | Sem ação | Salva, confere a gravação e aguarda o corte de energia |
 
 Na hibernação, os botões não acordam a placa e alarmes podem ser perdidos. Aguarde o tempo escolhido ou use reset. Em Desligar, a placa continua alimentada até você cortar a energia. Se aparecer erro de gravação, mantenha o aparelho ligado.
+
+**Bateria** — a placa SpotPear C3-1.44 liga a bateria ao GPIO 1 por um divisor de tensão (cerca de metade da tensão da célula). O Mini lê a cada 2 s e faz a média de uns 30 s, porque o Wi-Fi derruba a tensão por instantes quando transmite.
+
+- **No rosto:** ícone de bateria ao lado do relógio. Ciano cheio = na tomada; branco = bateria; dourado = fraca (abaixo de ~3,6 V, cerca de 15%); rosa = acabando. Com a bateria fraca o pet fica com sono e aparece o aviso "Bateria fraca" a cada 30 min.
+- **Menu → Sistema:** tensão, carga aproximada e, depois de 30 min só na bateria, a autonomia estimada em horas até o nível crítico. O diagnóstico do painel web também mostra a bateria.
+- **Modo Automático:** Mesa na tomada e Portátil só na bateria. A placa não avisa se o USB está ligado; o Mini deduz pela tensão (perto de 4,2 V ou subindo = tomada; caindo ou abaixo de 4,0 V = bateria). Ao tirar o cabo com a bateria cheia a troca pode levar alguns minutos.
+- **Proteção:** abaixo de ~3,45 V o Mini grava tudo e hiberna por 30 min, antes que a queda de tensão o reinicie no meio de uma gravação. Ao acordar, se ainda estiver baixa, hiberna de novo; ligue na tomada para voltar. Nos primeiros 2 min após ligar ele espera, para não hibernar enquanto o carregador começa a carregar uma célula vazia (abaixo de 3,3 V age na hora). A atualização pelo painel (OTA) fica bloqueada com a bateria fraca.
+- **Sem bateria no conector:** leitura muito baixa ou saltando (o carregador liga e desliga) conta como tomada, sem aviso nem hibernação.
+- **Calibrar:** meça a bateria com um multímetro e compare com Sistema. Se diferir, defina `ARQ_BATTERY_DIVISOR` em `Private.h` (tensão da bateria ÷ tensão do pino; o padrão é 2.0). `ARQ_BATTERY 0` desliga tudo isso. A carga em % é aproximada, pela tensão.
 
 ### Jogos
 
