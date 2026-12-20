@@ -47,7 +47,8 @@ int number(String field,int lo,int hi){
   for(unsigned i=0;i<s.length();i++)if(!isDigit(s[i]))return -1;
   int n=s.toInt();return n>=lo && n<=hi?n:-1;
 }
-bool canOTA(){return esp_ota_get_next_update_partition(nullptr)!=nullptr;}
+// Com a bateria fraca a atualizacao pelo painel fica bloqueada (queda no meio corrompe a imagem).
+bool canOTA(){return !battery.low()&&esp_ota_get_next_update_partition(nullptr)!=nullptr;}
 void rebootSoon(){restartAt=millis();if(!restartAt)restartAt=1;}
 void statusJson(){
   if(!guard())return;
@@ -82,7 +83,7 @@ void statusJson(){
     num("on"+String(i),(cfg.active>>i)&1);add("note"+String(i),quote(extra.notes[i]));add("time"+String(i),quote(buf));
   }
   add("stats",quote(String("Energia ")+pet.energy+" / 100, alegria "+pet.joy+", afinidade "+pet.bond+". "+life.coins+" moedas. Foco "+extra.history[0].focusMin+"/"+extra.goal+" min. Semana "+extra.weekPoints+"/12. Horario favorito "+(extra.favorite()*4)+"h."));
-  add("diag",quote(String("BLE ")+phone::progress()+" N"+int(phone::attempts)+" E"+int(phone::stage)+" U"+int(phone::lastStage)+" S"+int(phone::securityCode)+" D"+phone::statusCode()+". RAM livre "+ESP.getFreeHeap()+" B. Flash "+ESP.getFlashChipSize()+" B. Firmware "+ESP.getSketchSize()+" B. Gravacoes pet "+state.seq+". Tempo ligado "+millis()/1000+" s."));
+  add("diag",quote(String("BLE ")+phone::progress()+" N"+int(phone::attempts)+" E"+int(phone::stage)+" U"+int(phone::lastStage)+" S"+int(phone::securityCode)+" D"+phone::statusCode()+". RAM livre "+ESP.getFreeHeap()+" B. Flash "+ESP.getFlashChipSize()+" B. Firmware "+ESP.getSketchSize()+" B. Bateria "+(battery.valid?String(battery.mv)+" mV "+(battery.external()?String("tomada"):String(battery.percent())+"%"):String("--"))+". Gravacoes pet "+state.seq+". Tempo ligado "+millis()/1000+" s."));
   String scores;
   for(int i=0;i<8;i++)scores+=String(games[i])+" "+extra.best[i]+". ";
   add("records",quote(scores));num("ota",canOTA());

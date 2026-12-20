@@ -8,6 +8,7 @@ on:
       - 'tests/fit_contract.cpp'
       - 'tests/fit_store.cpp'
       - 'tests/net_pick.cpp'
+      - 'tests/battery.cpp'
       - 'tests/fixtures/**'
       - '.github/workflows/c3-ram.yml'
 permissions:
@@ -32,6 +33,8 @@ jobs:
           /tmp/fitstore tests/fixtures
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined tests/net_pick.cpp -o /tmp/netpick
           /tmp/netpick
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined tests/battery.cpp -o /tmp/battery
+          /tmp/battery
       - name: Verificar os pixels e o uso do quadro auxiliar
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -no-pie tests/c3_canvas.cpp -o /tmp/canvas

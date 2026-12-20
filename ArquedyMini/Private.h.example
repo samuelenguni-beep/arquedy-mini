@@ -5,6 +5,9 @@
 // Segunda rede opcional: se a primeira não conectar em 15 s, o Mini tenta esta, alternando.
 // #define ARQ_SSID2 ""
 // #define ARQ_PASSWORD2 ""
+// Bateria no GPIO 1: fator do divisor (tensao da bateria / tensao no pino). Calibre com multimetro.
+// #define ARQ_BATTERY_DIVISOR 2.0
+// #define ARQ_BATTERY 0   // desliga a leitura de bateria
 #define ARQ_CITY "Sao Paulo"
 #define ARQ_COORDS "latitude=-23.55&longitude=-46.63"
 
