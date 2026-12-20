@@ -37,7 +37,9 @@ def fit(env, start):
         if len(body) != size:
             return reply("400 Bad Request")
         req = urllib.request.Request(url, data=body, headers={
-            "Authorization": "Bearer " + key, "Content-Type": "text/plain"})
+            "Authorization": "Bearer " + key, "Content-Type": "text/plain",
+            # O Cloudflare do Ritmo recusa o agente padrao do urllib (erro 1010).
+            "User-Agent": "ArquedyGateway/1.0"})
         with urllib.request.build_opener(NoRedirect).open(req, timeout=4) as response:
             data = response.read(3585)
             if response.status == 200 and 0 < len(data) <= 3584:

@@ -29,6 +29,7 @@ class FitBridge(unittest.TestCase):
             request = upstream.call_args.args[0]
             self.assertEqual(request.get_header("Authorization"), "Bearer "+"x"*40)
             self.assertEqual(request.data, b"x|sync")
+            self.assertEqual(request.get_header("User-agent"), "ArquedyGateway/1.0")
             result.read.return_value = b"x"*3585
             self.assertEqual(self.call()[0], "502")
             upstream.side_effect = TimeoutError()
