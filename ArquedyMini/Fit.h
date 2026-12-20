@@ -1,20 +1,6 @@
 #pragma once
 // Included inside ui. Only the UI task touches the queue and the cached plan.
 namespace fit {
-struct EventRow {
-  char id[17];
-  uint32_t stamp,grams;
-  uint16_t qty;
-  char kind;
-};
-struct Outbox {
-  int generation=0;
-  unsigned count=0;
-  char token[65]={},lastCup[17]={};
-  uint32_t cupDay=0;
-  bool linked=false;
-  EventRow rows[64]={};
-};
 #include "FitWire.h"
 #include "FitStore.h"
 Outbox box;
@@ -40,17 +26,23 @@ Cursor cursor;
 int unsaved=0;
 Tick planSavedAt=0;
 uint32_t today(){return (time(nullptr)+UTC_OFFSET)/86400;}
+// Última gravação do Fit na NVS falhou (fila ou ficha). Aparece como Erro NVS em Sistema.
+bool storeError=false;
 bool save(){
-  if(nv && memory.putBytes("fitQ1",&box,sizeof box)==sizeof box){unsaved=0;return true;}
-  notice("Erro memoria Fit",SAD,millis());return false;
+  if(nv && saveQueue(memory,box)){unsaved=0;storeError=false;return true;}
+  storeError=true;notice("Erro memoria Fit",SAD,millis());return false;
 }
 void begin(){
   if(!nv)return;
-  if(memory.getBytesLength("fitQ1")==sizeof box)memory.getBytes("fitQ1",&box,sizeof box);
-  if(box.count>64 || box.token[64])box=Outbox{};
+  // Fila de tamanho fixo das versões anteriores (2,1 KB mesmo vazia): regrava só o usado.
+  if(loadQueue(memory,box)==WIDE)save();
   // Formato antigo da ficha (linhas de 64 bytes): sai da NVS; a próxima sincronização baixa de novo.
   if(memory.getBytesLength("fitP1"))memory.remove("fitP1");
-  if(box.linked)loadPlan(memory,plan,cursor);
+  if(box.linked){
+    const bool wide=memory.getBytesLength(PLAN_KEY)==sizeof(Plan);
+    // Ficha de tamanho fixo (2,7 KB): regrava compacta, já sem as séries do cursor.
+    if(loadPlan(memory,plan,cursor)&&wide&&plan.count<48&&!savePlan(memory,plan,cursor))storeError=true;
+  }
   waterDay=cfg.day;
 }
 void randomHex(char *out,int words){
@@ -159,7 +151,7 @@ void accept(bool ok,Tick n){
   plan=*p;
   if(rows||(panel&&(!planSavedAt||n-planSavedAt>=PANEL_SAVE_MS))){
     if(savePlan(memory,plan,cursor))planSavedAt=n;
-    else notice("Ficha so na RAM",DRY,n);
+    else{storeError=true;notice("Ficha so na RAM",DRY,n);}
   }
   delete p;
   waterDay=today();
