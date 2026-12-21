@@ -4,6 +4,11 @@
 struct Backlight {
   unsigned brightness=100,timeout=300;
   bool automatic=true,suppress=false;
+  // Ritmo e Treino Ritmo: apaga em 30 s mesmo com prazo maior ou automático desligado.
+  bool brief=false;
+  static constexpr unsigned BRIEF_S=30;
+  bool autoOff()const{return automatic||brief;}
+  unsigned limit()const{return brief&&timeout>BRIEF_S?BRIEF_S:timeout;}
   Tick last=0;
   int level=-1;
   static int duty(int value){return ARQ_BACKLIGHT_ACTIVE_LOW?255-value:value;}
@@ -31,7 +36,7 @@ struct Backlight {
   void step(Tick n){
     int up=pwm();
     if(waking){up=dimmer::rise(from,pwm(),n-rampAt);if(up>=pwm())waking=false;}
-    const int down=automatic?dimmer::idle(pwm(),n-last,timeout*1000):pwm();
+    const int down=autoOff()?dimmer::idle(pwm(),n-last,limit()*1000):pwm();
     apply(up<down?up:down);
   }
   void begin(Tick n){
@@ -60,7 +65,7 @@ struct Backlight {
       return NONE;
     }
     Event e=keys.read(a,b,n);
-    if(a || b || e!=NONE || keepOn || !automatic)wake(n);
+    if(a || b || e!=NONE || keepOn || !autoOff())wake(n);
     step(n);
     return e;
   }

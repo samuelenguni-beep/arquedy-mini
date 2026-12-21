@@ -13,9 +13,16 @@ Nesta versão o Bluetooth está desligado no C3. Os lugares de Bluetooth e Músi
 | Tela | A | B | B por 1 s |
 | --- | --- | --- | --- |
 | Ritmo | Próxima página | Atualizar, gerar código ou tentar a fila parada de novo (B por 3 s descarta o primeiro evento dela) | — |
-| Treino Ritmo | Confirmar série ou cardio exibido | Pausar ou retomar descanso, atualizar sem descanso | Editar quantidade, depois carga, depois voltar |
+| Treino Ritmo | Confirmar série ou cardio exibido | Escolher outro exercício; no descanso, pausar ou retomar (B por 3 s abre a lista também no descanso) | Editar quantidade, depois carga, depois voltar |
+| Lista de exercícios | Próximo (A por 1 s volta sem trocar) | Fazer este agora | — |
 | Editando | Diminuir | Aumentar | Avançar campo |
 | Hidratação | Menu | +250 ml | Desfazer último copo do Mini no dia |
+
+**Aparelho ocupado** · Em Treino Ritmo, toque B e escolha outro exercício. O pulado continua na lista e volta a ser o próximo quando você terminar o escolhido, ou antes, se você o escolher de novo. Com um só exercício em aberto, B sincroniza.
+
+**Tela** · Com o Mini vinculado, Ritmo e Treino Ritmo apagam a tela após 30 s sem uso, também no descanso e qualquer que seja o ajuste em **Tela**. No fim do descanso ela acende sozinha com o brilho escolhido. O primeiro toque com a tela apagada só acende. As outras telas seguem o seu ajuste.
+
+**Falha** · No Ritmo, a série de força enviada pelo Mini entra como feita até a falha. Se sobraram repetições, corrija em **Ainda faria**, na série concluída.
 
 Em Ritmo e Treino Ritmo, A+B por dois segundos registra água. Segure A por um segundo para voltar ao rosto. O painel alterna automaticamente em modo Mesa. Os níveis sobem com 3, 7, 15, 30, 50, 75, 100, 150 e 200 treinos concluídos com algum registro feito. O nível nunca cai por faltar um dia.
 
@@ -153,10 +160,10 @@ Em **Painel**, B por 3 s autoriza a atualização de firmware via Wi-Fi por 60 s
 | Tela | A curto | B curto | B por 3 s |
 |---|---|---|---|
 | Energia | Abre Hibernar | Troca o modo: Mesa → Portátil → Automático → Mesa | — |
-| Hibernar | Escolhe 30, 60, 120, 240 ou 480 minutos | **Abre Desligar** | **Salva e hiberna** pelo tempo escolhido |
+| Hibernar | Escolhe até o reset, 30, 60, 120, 240 ou 480 minutos | **Abre Desligar** | **Salva e hiberna** até o reset ou pelo tempo escolhido |
 | Desligar | Cancela e volta ao rosto | Sem ação | Salva, confere a gravação e aguarda o corte de energia |
 
-Na hibernação, os botões não acordam a placa e alarmes podem ser perdidos. Aguarde o tempo escolhido ou use reset. Em Desligar, a placa continua alimentada até você cortar a energia. Se aparecer erro de gravação, mantenha o aparelho ligado.
+Na hibernação, os botões não acordam a placa e alarmes podem ser perdidos. Aguarde o tempo escolhido ou use reset. **Ate reset** é a primeira opção: a placa não liga nenhum temporizador e só volta com o botão de reset ou religando a energia; alarmes, tarefas e a rotina das 23h às 5h não a acordam. Em Desligar, a placa continua alimentada até você cortar a energia. Se aparecer erro de gravação, mantenha o aparelho ligado.
 
 **Bateria** — a placa SpotPear C3-1.44 liga a bateria ao GPIO 1 por um divisor de tensão (cerca de metade da tensão da célula). O Mini lê a cada 2 s e faz a média de uns 30 s, porque o Wi-Fi derruba a tensão por instantes quando transmite.
 

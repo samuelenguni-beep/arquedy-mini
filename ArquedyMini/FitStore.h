@@ -72,6 +72,37 @@ template<class M> bool consume(M &m,Plan &p,Cursor &cur){
   cur.used++;strcpy(cur.next,p.count?p.row[0].id:"");
   return m.putBytes(CURSOR_KEY,&cur,sizeof cur)==sizeof cur;
 }
+// Exercício = linhas vizinhas com o mesmo nome e série crescente. O exercício atual é sempre o
+// primeiro da ficha; escolher outro leva as séries abertas dele para a frente e os demais
+// continuam na ordem do Ritmo, então o que foi pulado volta a ser o próximo.
+inline int groupEnd(const Plan &p,int i){
+  int j=i+1;
+  while(j<p.count&&!strcmp(p.row[j].name,p.row[i].name)&&p.row[j].set>p.row[j-1].set)j++;
+  return j;
+}
+// Primeira linha do exercício que contém a série id. -1 se ela não está na ficha.
+inline int groupOf(const Plan &p,const char *id){
+  for(int i=0;i<p.count;){
+    const int end=groupEnd(p,i);
+    for(int j=i;j<end;j++)if(!strcmp(p.row[j].id,id))return i;
+    i=end;
+  }
+  return -1;
+}
+// start é a primeira linha de um exercício. false se já é o primeiro (ou não existe).
+inline bool bringFront(Plan &p,int start){
+  if(start<=0||start>=p.count)return false;
+  const int end=groupEnd(p,start);
+  for(int i=start,k=0;i<end;i++,k++){
+    const Row r=p.row[i];
+    memmove(p.row+k+1,p.row+k,(i-k)*sizeof(Row));p.row[k]=r;
+  }
+  return true;
+}
+// Ficha nova do Ritmo: mantém em primeiro o exercício em andamento no Mini, se ainda tem série.
+inline void keepCurrent(Plan &next,const Plan &now){
+  if(now.count>0&&!strcmp(next.session,now.session))bringFront(next,groupOf(next,now.row[0].id));
+}
 // Mudou o que o Mini mostra como séries (sessão, quantidade ou linhas)?
 inline bool rowsChanged(const Plan &a,const Plan &b){
   return strcmp(a.session,b.session)||a.count!=b.count||a.left!=b.left||memcmp(a.row,b.row,a.count*sizeof(Row));

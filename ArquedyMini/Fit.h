@@ -8,6 +8,10 @@ Plan plan;
 bool pairing=false,urgent=false,failed=false,blocked=false,sending=false;
 char pin[7]={},request[160],url[240],response[3586];
 int edit=0,slide=0;
+// Lista de exercícios aberta no Treino Ritmo; choice é a primeira linha do exercício marcado.
+bool picking=false;
+int choice=0;
+constexpr Tick PICK_MS=30000;
 Tick attempt=0,remaining=0,previousTick=0,startedPair=0,changedSlide=0;
 uint32_t waterDay=0;
 bool paused=false;
@@ -16,6 +20,7 @@ bool adjusted=false;
 // silent: a fila parou por falta de resposta (rede, gateway ou Ritmo), não por conflito.
 bool silent=false;
 int strikes=0;
+constexpr uint16_t pickBlue=0x334d;
 constexpr int MAX_STRIKES=8; // cerca de 6 min com Wi-Fi, uma tentativa a cada 45 s
 // Última ação no Treino Ritmo, fim de descanso ou sessão recebida. 0 = nenhuma.
 Tick activeAt=0;
@@ -85,7 +90,7 @@ void wake(){
 }
 bool prepare(Tick n){
 #if defined(ARQ_API_URL) && defined(ARQ_API_TOKEN)
-  if(blocked||(!box.count&&edit)||(!pairing&&!box.linked))return false;
+  if(blocked||(!box.count&&(edit||picking))||(!pairing&&!box.linked))return false;
   if(!urgent&&attempt &&n-attempt<(failed?45000u:pairing?6000u:page==PLAYER||page==PAIR||page==WATER?15000u:extra.portable?300000u:60000u))return false;
   const char *base=ARQ_API_URL,*path=strstr(base,"/v1/resumo");
   if(!path||strncmp(base,"https://",8)||path-base>205)return false;
@@ -112,7 +117,7 @@ void accept(bool ok,Tick n){
   if(!strcmp(response,"revoked")){
     if(box.count){blocked=true;notice("Vinculo revogado",DRY,n);return;}
     box=Outbox{};plan=Plan{};save();memory.remove(PLAN_KEY);memory.remove(CURSOR_KEY);cursor=Cursor{};
-    remaining=0;edit=0;pin[0]=0;notice("Desvinculado",DRY,n);return;
+    remaining=0;edit=0;picking=false;pin[0]=0;notice("Desvinculado",DRY,n);return;
   }
   if(sending){
     if(!strcmp(response,"different")||!strcmp(response,"closed")||!strcmp(response,"invalid")){
@@ -130,10 +135,11 @@ void accept(bool ok,Tick n){
   if(pairing&&strlen(response)==10&&!strncmp(response,"pin|",4)){
     strcpy(pin,response+4);failed=false;return;
   }
-  if(box.count||edit){urgent=true;return;}
+  if(box.count||edit||picking){urgent=true;return;}
   Plan *p=new(std::nothrow) Plan();
   int generation=0;
   if(!p||!parse(response,*p,generation)){delete p;return;}
+  keepCurrent(*p,plan);
   // Mantém o ajuste feito no Mini enquanto a mesma série segue em primeiro na ficha.
   if(adjusted&&plan.count&&p->count&&!strcmp(plan.session,p->session)&&!strcmp(plan.row[0].id,p->row[0].id)){
     p->row[0].qty=plan.row[0].qty;p->row[0].grams=plan.row[0].grams;
@@ -145,7 +151,7 @@ void accept(bool ok,Tick n){
   else if(p->total>plan.total)notice("Orgulho de voce!",PROUD,n);
   else if(start)notice("Bora treinar!",FOCUSED,n);
   else if(p->water>=p->goal&&plan.water<plan.goal)notice("Meta de agua!",HAPPY,n);
-  if(start&&page==FACE&&!taskDue&&!assist.pending&&phone::pin<0&&!life.sleeping(hour))page=PLAYER;
+  if(start&&page==FACE&&!taskDue&&!assist.pending&&phone::pin<0&&!life.sleeping(hour)){page=PLAYER;screen.wake(n);}
   // Séries mudaram: grava já. Só números do painel: no máximo a cada 30 min.
   const bool rows=rowsChanged(plan,*p),panel=memcmp(&plan,p,sizeof plan);
   plan=*p;
@@ -171,10 +177,15 @@ void tick(Tick n){
   }
   if(remaining&&!paused){
     Tick dt=n-previousTick;
-    if(dt>=remaining){remaining=0;activeAt=n;bell("Fim do descanso",n);}
+    if(dt>=remaining){
+      // Acende na hora, com o brilho cheio: a tela costuma estar apagada desde os 30 s.
+      remaining=0;activeAt=n;bell("Fim do descanso",n);screen.show(n);
+    }
     else remaining-=dt;
   }
   previousTick=n;
+  // Lista esquecida aberta seguraria a sincronização.
+  if(picking&&n-lastInput>=PICK_MS)picking=false;
 }
 // A hibernação noturna espera o descanso, o pareamento, 10 min após a última ação do treino
 // e a fila enquanto ela está sendo enviada. Fila sem rede ou em conflito não impede o sono.
@@ -182,6 +193,18 @@ bool holdNight(Tick n){
   if((remaining&&!paused)||pairing)return true;
   if(activeAt&&n-activeAt<NIGHT_GUARD)return true;
   return box.count&&wifi&&!failed&&!blocked;
+}
+// Abre a lista já no próximo exercício. Com um só na ficha não há o que trocar.
+bool openList(){
+  choice=groupEnd(plan,0);
+  return picking=choice<plan.count;
+}
+void choose(Tick n){
+  picking=false;
+  if(!bringFront(plan,choice))return;
+  adjusted=false;
+  if(savePlan(memory,plan,cursor))planSavedAt=n;
+  else{storeError=true;notice("Ficha so na RAM",DRY,n);}
 }
 void action(Event e,Tick n){
   if(e==BOTH&&box.linked){drink(false,n);return;}
@@ -198,6 +221,13 @@ void action(Event e,Tick n){
   activeAt=n;
   if(blocked)return;
   if(!box.linked||!plan.count){if(e==B)wake();return;}
+  if(picking){
+    if(e==A){choice=groupEnd(plan,choice);if(choice>=plan.count)choice=0;}
+    if(e==B)choose(n);
+    return;
+  }
+  // B 3 s abre a lista também durante o descanso, que continua contando.
+  if(e==RESET&&!edit){if(!openList())notice("So tem este",DRY,n,1500);return;}
   Row &r=plan.row[0];
   if(e==HOLD){edit=(edit+1)%(r.cardio?2:3);return;}
   if(edit){
@@ -208,7 +238,7 @@ void action(Event e,Tick n){
     if(r.qty!=qty||r.grams!=grams)adjusted=true;
     return;
   }
-  if(e==B){if(remaining)paused=!paused;else wake();return;}
+  if(e==B){if(remaining)paused=!paused;else if(!openList())wake();return;}
   if(e!=A||remaining)return;
   if(!r.qty){notice("Ajuste a quantidade",DRY,n);return;}
   EventRow item={};strcpy(item.id,r.id);item.kind='s';item.grams=r.grams;item.qty=r.qty;
@@ -235,16 +265,33 @@ void draw(Tick n){
   snprintf(b,sizeof b,"%s  Fila %u",failed||!wifi?"Offline":"WiFi",box.count);textLine(b,114,muted);
   if(page==PLAYER){
     if(!plan.count){textLine(plan.left? "Baixe o proximo lote":plan.session[0]=='-'?"Inicie pelo Ritmo":"Feche pelo Ritmo",43);textLine("B Sincronizar",85,cyan);return;}
+    if(picking){
+      int total=0,at=0,top=0;
+      for(int i=0;i<plan.count;i=groupEnd(plan,i)){if(i==choice)at=total;total++;}
+      if(at>3)top=at-3;
+      for(int i=0,k=0;i<plan.count&&k<top+4;i=groupEnd(plan,i),k++){
+        if(k<top)continue;
+        const int y=26+(k-top)*13;
+        if(k==at)g.fillRoundRect(2,y-3,124,13,3,pickBlue);
+        textLine(plan.row[i].name,y,k==at?gold:white);
+      }
+      auto &p=plan.row[choice];const int open=groupEnd(plan,choice)-choice;
+      if(p.cardio)snprintf(b,sizeof b,"%d/%d  %d min",at+1,total,p.qty);
+      else snprintf(b,sizeof b,"%d/%d  %s %d",at+1,total,open==1?"Falta":"Faltam",open);
+      textLine(b,81,muted);textLine("A Prox   B Fazer",97,cyan);return;
+    }
+    const bool others=groupEnd(plan,0)<plan.count;
     auto &r=plan.row[0];textLine(r.name,25,cyan);
     snprintf(b,sizeof b,"Serie %d/%d",r.set,r.total);textLine(b,40);
     if(r.cardio)snprintf(b,sizeof b,"%d min",r.qty);
     else snprintf(b,sizeof b,"%.2f kg x %d",r.grams/1000.0,r.qty);
     textLine(b,55,edit?gold:white);
     if(edit){textLine(edit==2?"Carga A- B+":"Qtd A- B+",74,gold);textLine("B 1s Avancar",94);}
-    else if(remaining){snprintf(b,sizeof b,"%s %lus",paused?"Pausa":"Descanso",(unsigned long)((remaining+999)/1000));textLine(b,76,gold);textLine(paused?"B Retomar":"B Pausar",95);}
-    else{textLine("A Confirmar",74,cyan);textLine("B 1s Ajustar",94);}
-    if(!edit&&plan.count>1&&remaining&&plan.row[1].set==1&&n%5000<2000){
-      g.fillRect(0,90,128,15,0);snprintf(b,sizeof b,"Prox %.14s",plan.row[1].name);textLine(b,94,cyan);
+    else if(remaining){snprintf(b,sizeof b,"%s %lus",paused?"Pausa":"Descanso",(unsigned long)((remaining+999)/1000));textLine(b,71,gold);textLine(paused?"B Retomar":"B Pausar",85);if(others)textLine("B 3s Trocar",98,muted);}
+    else{textLine("A Confirmar",71,cyan);textLine(others?"B Trocar exercicio":"B Sincronizar",85);textLine("B 1s Ajustar",98,muted);}
+    // Última série deste exercício: mostra qual vem depois.
+    if(!edit&&others&&remaining&&groupEnd(plan,0)==1&&n%5000<2000){
+      g.fillRect(0,94,128,15,0);snprintf(b,sizeof b,"Prox %.14s",plan.row[1].name);textLine(b,98,cyan);
     }
     return;
   }
