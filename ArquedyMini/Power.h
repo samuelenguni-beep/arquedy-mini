@@ -1,6 +1,8 @@
 #pragma once
 #include "Night.h"
-constexpr unsigned naps[]={30,60,120,240,480};
+// Minutos de sono. 0 = sem temporizador: só o botão de reset (ou religar) acorda.
+constexpr unsigned naps[]={0,30,60,120,240,480};
+constexpr int NAPS=sizeof naps/sizeof *naps;
 bool ending=false,parked=false;
 Watch *clocks[]={&watch,&assist.timer,&focus,&pauseClock,&training,&rest};
 struct Resume {
@@ -95,8 +97,10 @@ void finishPower(Tick n,time_t wakeAt=0){
   for(int k=0;k<100 && phone::enabled;k++)delay(20);
 #endif
 #if defined(ARDUINO_ARCH_ESP32)
-  if(wakeAt || (page==HIBERNATE && esp_sleep_enable_timer_wakeup(naps[cursor]*60000000ULL)==ESP_OK)){
-    powerMessage("Salvo","Hibernando");delay(800);
+  const bool untilReset=!wakeAt && page==HIBERNATE && !naps[cursor];
+  if(untilReset)esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  if(wakeAt || untilReset || (page==HIBERNATE && esp_sleep_enable_timer_wakeup(naps[cursor]*60000000ULL)==ESP_OK)){
+    powerMessage("Salvo",untilReset?"Reset para acordar":"Hibernando");delay(untilReset?1800:800);
     screen.hibernate();lcd.enableDisplay(false);lcd.enableSleep(true);delay(130);
     if(wakeAt){
       // Desconte a espera pelo Bluetooth e pelo LCD do tempo de sono.

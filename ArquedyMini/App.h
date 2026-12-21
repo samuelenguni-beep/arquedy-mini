@@ -275,6 +275,8 @@ void action(Event e,Tick n){
     if(e==B || e==BACK || e==BOTH)visit=HOME_FACE;
     if(e!=BOTH)return;
   }
+  // Na lista de exercícios, A 1 s volta à série em vez de sair do treino.
+  if(page==PLAYER&&e==BACK&&fit::picking){fit::picking=false;return;}
   if((page==PAIR||page==PLAYER)&&e!=BACK){fit::action(e,n);return;}
   if(e==BACK){
     fit::edit=0;
@@ -353,7 +355,7 @@ void action(Event e,Tick n){
       if(!nv || moreError || memory.putUChar("powerAuto",powerAuto)!=1)notice("Erro ao salvar",SAD,n);
     }
   }else if(page==HIBERNATE || page==POWER_OFF){
-    if(e==A && page==HIBERNATE)cursor=(cursor+1)%5;
+    if(e==A && page==HIBERNATE)cursor=(cursor+1)%NAPS;
     else if(e==A)page=FACE;
     if(e==B && page==HIBERNATE)page=POWER_OFF;
     else if(e==RESET)ending=true;
@@ -631,9 +633,10 @@ void draw(Tick n){
         textLine("B Trocar modo",61,cyan);
         textLine("A Hibernar",78);textLine("B 1s Tela",94,muted);break;
       case HIBERNATE:
-        snprintf(b,sizeof b,"%u min",naps[cursor]);textLine(b,28,white,2);
+        if(naps[cursor])snprintf(b,sizeof b,"%u min",naps[cursor]);
+        textLine(naps[cursor]?b:"Ate reset",28,white,2);
         textLine("A Mudar tempo",51);textLine("B Ir a Desligar",65);
-        textLine("Alarmes pausados",80,gold);
+        textLine(naps[cursor]?"Alarmes pausados":"So o reset acorda",80,gold);
         textLine("B 3s Hibernar",96,cyan);break;
       case POWER_OFF:
         textLine("Salvar e parar?",32,white);
@@ -777,7 +780,8 @@ void draw(Tick n){
     int y=page==FACE?100:105;
     g.fillRoundRect(2,y,124,14,4,cardBlue);scroll(message,y+3,n-noticed);
   }
-  if(keys.b.down && !keys.chord && (page==CHRONO || page==POMODORO || page==COUNTDOWN || page==GYM || page==HIBERNATE || page==POWER_OFF)){
+  if(keys.b.down && !keys.chord && (page==CHRONO || page==POMODORO || page==COUNTDOWN || page==GYM || page==HIBERNATE || page==POWER_OFF ||
+     (page==PLAYER && fit::remaining))){
     Tick d=n-keys.b.since;
     g.fillRect(0,124,d>=3000?128:d*128/3000,4,gold);
   }
@@ -965,6 +969,8 @@ inline void appTick(){
   if(unlock&~extra.badges){extra.badges|=unlock;life.coins+=2;dirty=moreDirty=true;}
   bool alert=taskDue || assist.pending || phone::pin>=0 || clearing;
   bool playing=page==GAMES && game.phase==Arcade::PLAY;
+  // Sem vínculo a tela mostra o código de 6 dígitos: vale o prazo normal.
+  screen.brief=fit::box.linked && (page==PAIR || page==PLAYER);
   Event event=screen.read(!digitalRead(KEY_A),!digitalRead(KEY_B),n,alert || playing || bootC3::show);
   if(bootC3::show && !alert && event!=NONE){
     bootC3::show=false;lastInput=n;duration=0;
