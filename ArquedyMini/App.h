@@ -145,7 +145,12 @@ void load(){
   Save x,y;
   if(memory.getBytesLength("v4a")==sizeof x)memory.getBytes("v4a",&x,sizeof x);
   if(memory.getBytesLength("v4b")==sizeof y)memory.getBytes("v4b",&y,sizeof y);
-  if(auto current=latest(x,y)){state=*current;return;}
+  if(auto current=latest(x,y)){
+    state=*current;
+    // Registro anterior ao v4: já migrado, só ocupava espaço na NVS.
+    for(const char *k:{"a","b"})if(memory.getBytesLength(k))memory.remove(k);
+    return;
+  }
   Record a,b;
   if(memory.getBytesLength("a")==sizeof a)memory.getBytes("a",&a,sizeof a);
   if(memory.getBytesLength("b")==sizeof b)memory.getBytes("b",&b,sizeof b);
@@ -332,7 +337,7 @@ void action(Event e,Tick n){
       if(cursor==0)screen.brightness=screen.brightness%100+10;
       if(cursor==1)screen.nextTimeout();
       if(cursor==2)screen.automatic=!screen.automatic;
-      screen.wake(n);
+      screen.show(n);
       if(!screen.save())notice("Erro ao salvar",SAD,n);
     }
   }else if(page==ENERGY){
@@ -658,7 +663,7 @@ void draw(Tick n){
         // Entradas da NVS: só leitura, atualizada a cada 5 s enquanto a tela está aberta.
         {static nvs_stats_t st={};static Tick nvsAt=0;static bool nvsRead=false;
         if(!nvsRead||n-nvsAt>=5000){if(nvs_get_stats(nullptr,&st)!=ESP_OK)st=nvs_stats_t{};nvsAt=n;nvsRead=true;}
-        snprintf(b,sizeof b,"%s liv %u usa %u",saveFailed||moreError||configError||personaError||agendaError?"Erro NVS":"NVS",
+        snprintf(b,sizeof b,"%s liv %u usa %u",saveFailed||moreError||configError||personaError||agendaError||fit::storeError?"Erro NVS":"NVS",
           unsigned(st.free_entries),unsigned(st.used_entries));
         textLine(b,81,gold);}
         textLine(extra.portable?"Portatil":"Mesa",98,cyan);

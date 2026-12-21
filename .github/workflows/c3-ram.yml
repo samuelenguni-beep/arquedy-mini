@@ -9,6 +9,7 @@ on:
       - 'tests/fit_store.cpp'
       - 'tests/net_pick.cpp'
       - 'tests/battery.cpp'
+      - 'tests/dimmer.cpp'
       - 'tests/fixtures/**'
       - '.github/workflows/c3-ram.yml'
 permissions:
@@ -35,6 +36,8 @@ jobs:
           /tmp/netpick
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined tests/battery.cpp -o /tmp/battery
           /tmp/battery
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined tests/dimmer.cpp -o /tmp/dimmer
+          /tmp/dimmer
       - name: Verificar os pixels e o uso do quadro auxiliar
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -no-pie tests/c3_canvas.cpp -o /tmp/canvas

@@ -106,7 +106,7 @@ void loadAgenda(){
     if(memory.getBytesLength("agenda2")!=sizeof agenda ||
        memory.getBytes("agenda2",&agenda,sizeof agenda)!=sizeof agenda || !agenda.valid()){
       agenda=Agenda{};agendaError=true;
-    }
+    }else if(memory.getBytesLength("agenda1"))memory.remove("agenda1"); // já migrada para agenda2
     return;
   }
   struct Legacy {
