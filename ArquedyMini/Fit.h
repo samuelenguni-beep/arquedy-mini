@@ -306,7 +306,6 @@ void draw(Tick n){
     return;
   }
   if(slide==0){
-    snprintf(b,sizeof b,"Nivel %d / 10",plan.level);textLine(b,27,gold);
     const int level=fitLevel(plan.total);
     snprintf(b,sizeof b,"Nivel %d / 100",level);textLine(b,24,gold);
     // Desenho direto no canvas existente, sem sprites ou buffers extras.
