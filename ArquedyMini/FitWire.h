@@ -4,6 +4,11 @@
 // não inclui cabeçalhos e usa só strtok_r, sscanf, strlen e strcmp.
 // Campos pequenos em 16 e 8 bits: 52 bytes por linha em vez de 64 (a ficha gravada cai ~0,6 KB).
 // grams fica em 32 bits porque vai até 1.000.000 (1000 kg).
+// O nível 1–10 do protocolo permanece intacto para clientes antigos.
+// O Mini calcula o nível visual também para fichas salvas antes da atualização.
+inline int fitLevel(int workouts){
+  return workouts<=0?1:workouts>=200?100:1+workouts*99/200;
+}
 struct Row {
   int grams;
   short set,total,qty,rest,cardio;
