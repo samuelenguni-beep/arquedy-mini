@@ -147,7 +147,7 @@ void accept(bool ok,Tick n){
   if(strcmp(plan.session,p->session)){remaining=0;paused=false;}
   bool start=strcmp(plan.session,p->session)&&p->count;
   if(start){lastInput=n;activeAt=n;edit=0;}
-  if(p->level>plan.level)notice("Subi de nivel!",STAR,n);
+  if(fitLevel(p->total)>fitLevel(plan.total))notice("Subi de nivel!",STAR,n);
   else if(p->total>plan.total)notice("Orgulho de voce!",PROUD,n);
   else if(start)notice("Bora treinar!",FOCUSED,n);
   else if(p->water>=p->goal&&plan.water<plan.goal)notice("Meta de agua!",HAPPY,n);
@@ -240,20 +240,27 @@ void action(Event e,Tick n){
   }
   if(e==B){if(remaining)paused=!paused;else if(!openList())wake();return;}
   if(e!=A||remaining)return;
+  if(r.cardio&&(r.qty<1||r.qty>300)){notice("Ajuste os minutos",DRY,n);return;}
   if(!r.qty){notice("Ajuste a quantidade",DRY,n);return;}
-  EventRow item={};strcpy(item.id,r.id);item.kind='s';item.grams=r.grams;item.qty=r.qty;
+  // O Ritmo identifica o cardio pelo id. qty transporta minutos no mesmo evento set.
+  const bool cardio=r.cardio;
+  EventRow item={};strcpy(item.id,r.id);item.kind='s';item.grams=cardio?0:r.grams;item.qty=r.qty;
   if(!enqueue(item))return;
   adjusted=false;
-  remaining=plan.left>1?r.rest*1000u:0;paused=false;previousTick=n;
+  remaining=!cardio&&plan.left>1?r.rest*1000u:0;paused=false;previousTick=n;
   consume(memory,plan,cursor);
-  notice(extra.sarcasm>=60?"Mais uma, fera!":"Boa serie!",PROUD,n);
+  notice(cardio?"Cardio na fila":extra.sarcasm>=60?"Mais uma, fera!":"Boa serie!",PROUD,n);
 }
 void draw(Tick n){
   char b[64];
   if(blocked){
     textLine(silent?"Fila sem resposta":"Conflito na fila",26,gold);
     auto &r=box.rows[0];
-    snprintf(b,sizeof b,"%c %u / %.1f kg",r.kind,unsigned(r.qty),r.grams/1000.0);textLine(b,45);
+    // Depois de consumir a linha, a fila antiga não distingue cardio de força.
+    if(r.kind=='s'&&r.grams)snprintf(b,sizeof b,"%u / %.1f kg",unsigned(r.qty),r.grams/1000.0);
+    else if(r.kind=='s')snprintf(b,sizeof b,"Qtd ou min: %u",unsigned(r.qty));
+    else snprintf(b,sizeof b,"%s 250 ml",r.kind=='w'?"Agua":"Desfazer");
+    textLine(b,45);
     textLine("Confira no Ritmo",64);textLine("Em Ritmo: B tenta",85);textLine("B 3s descarta 1",100,gold);return;
   }
   if(!box.linked){
@@ -282,13 +289,16 @@ void draw(Tick n){
     }
     const bool others=groupEnd(plan,0)<plan.count;
     auto &r=plan.row[0];textLine(r.name,25,cyan);
-    snprintf(b,sizeof b,"Serie %d/%d",r.set,r.total);textLine(b,40);
-    if(r.cardio)snprintf(b,sizeof b,"%d min",r.qty);
-    else snprintf(b,sizeof b,"%.2f kg x %d",r.grams/1000.0,r.qty);
-    textLine(b,55,edit?gold:white);
-    if(edit){textLine(edit==2?"Carga A- B+":"Qtd A- B+",74,gold);textLine("B 1s Avancar",94);}
+    if(r.cardio){
+      textLine("Tempo de cardio",37);
+      snprintf(b,sizeof b,"%d min",r.qty);textLine(b,49,edit?gold:white,2);
+    }else{
+      snprintf(b,sizeof b,"Serie %d/%d",r.set,r.total);textLine(b,40);
+      snprintf(b,sizeof b,"%.2f kg x %d",r.grams/1000.0,r.qty);textLine(b,55,edit?gold:white);
+    }
+    if(edit){textLine(r.cardio?"Minutos A- B+":edit==2?"Carga A- B+":"Qtd A- B+",74,gold);textLine(r.cardio?"B 1s Voltar":"B 1s Avancar",94);}
     else if(remaining){snprintf(b,sizeof b,"%s %lus",paused?"Pausa":"Descanso",(unsigned long)((remaining+999)/1000));textLine(b,71,gold);textLine(paused?"B Retomar":"B Pausar",85);if(others)textLine("B 3s Trocar",98,muted);}
-    else{textLine("A Confirmar",71,cyan);textLine(others?"B Trocar exercicio":"B Sincronizar",85);textLine("B 1s Ajustar",98,muted);}
+    else{textLine(r.cardio?"A Salvar tempo":"A Confirmar",71,cyan);textLine(others?"B Trocar exercicio":"B Sincronizar",85);textLine("B 1s Ajustar",98,muted);}
     // Última série deste exercício: mostra qual vem depois.
     if(!edit&&others&&remaining&&groupEnd(plan,0)==1&&n%5000<2000){
       g.fillRect(0,94,128,15,0);snprintf(b,sizeof b,"Prox %.14s",plan.row[1].name);textLine(b,98,cyan);
@@ -297,14 +307,36 @@ void draw(Tick n){
   }
   if(slide==0){
     snprintf(b,sizeof b,"Nivel %d / 10",plan.level);textLine(b,27,gold);
-    // Mascot and accessories grow with the number of completed workouts.
-    int size=9+plan.level;
-    g.fillCircle(64,61,size,cyan);
-    g.fillCircle(59,60,2,0);g.fillCircle(69,60,2,0);
-    if(plan.level>=2)g.fillRoundRect(62-size,51,2*size+4,4,2,gold);
-    if(plan.level>=4)for(int x:{32,96}){g.fillRect(x-8,60,16,3,white);for(int d:{-8,6})g.fillRect(x+d,53,4,17,gold);}
-    if(plan.level>=7)g.fillCircle(64,76,5,gold);
-    if(plan.level==10)for(int x:{56,64,72})g.fillTriangle(x-4,49,x,40,x+4,49,gold);
+    const int level=fitLevel(plan.total);
+    snprintf(b,sizeof b,"Nivel %d / 100",level);textLine(b,24,gold);
+    // Desenho direto no canvas existente, sem sprites ou buffers extras.
+    const int radius=10+level/20;
+    const uint16_t body=level>=90?gold:level>=60?0xc39f:level>=30?0x476d:cyan;
+    if(level>=80)g.fillCircle(64,59,19,0x420d);
+    for(int side:{-1,1}){
+      int x=64+side*28;
+      if(level>=20){
+        g.fillRoundRect(side<0?x:74,60,18,5,2,body);
+        g.fillCircle(x,60,4,body);
+      }
+      if(level>=40){
+        g.fillRect(x-9,58,19,3,white);
+        for(int d:{-7,7})g.fillRoundRect(x+d-2,level>=70?49:53,5,level>=70?21:13,2,level>=70?gold:cyan);
+      }
+      if(level>=80)g.fillTriangle(64+side*43,53,64+side*50,43,64+side*46,57,gold);
+    }
+    g.fillCircle(64,59,radius,body);
+    if(level>=10)g.fillRoundRect(63-radius,51,2*radius+2,3,1,level>=90?0xf986:gold);
+    for(int x:{59,69})g.fillCircle(x,58,2,0);
+    g.fillRect(61,63,7,2,0);
+    if(level>=50)g.fillCircle(64,73,4,gold);
+    if(level>=60)g.fillCircle(64,73,2,0xf986);
+    if(level==100){
+      for(int x:{57,64,71})g.fillTriangle(x-4,46,x,36,x+4,46,gold);
+      g.fillRect(53,46,23,2,gold);
+    }
+    g.fillRect(14,79,100,3,0x4208);
+    g.fillRect(14,79,level,3,body);
     snprintf(b,sizeof b,"%d treinos",plan.total);textLine(b,84);
   }else if(slide==1){
     snprintf(b,sizeof b,"Semana %d/%d",plan.week,plan.days);textLine(b,34,cyan);
