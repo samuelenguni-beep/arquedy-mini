@@ -42,6 +42,10 @@ void networkBegin(){}
 Tick millis(){return 1000;}
 unsigned esp_random(){return 1;}
 int constrain(int n,int lo,int hi){return std::max(lo,min(n,hi));}
+unsigned received=0;
+void receiveFitXP(const char *owner,uint32_t total,Tick){
+  assert(!strcmp(owner,"abcd12345678"));received=total;
+}
 #include "../ArquedyMini/Fit.h"
 int main(){
   using namespace fit;
@@ -73,5 +77,12 @@ int main(){
   lines.clear();draw(16);assert(lines.find("kg")==std::string::npos);
   blocked=false;page=PAIR;
   for(int i=0;i<=201;i++){plan.total=i;lines.clear();draw(9);}
+  box.count=0;urgent=true;assert(prepare(20)&&strstr(request,"|sync|xp"));
+  const char *body="fit|0|0|2000|1|1|1|3|0|800|0|800|-|0|0|-\nend";
+  strcpy(response,body);accept(true,21);assert(!failed&&!received);
+  strcpy(response,body);strcat(response,"\nxp|abcd12345678|92");accept(true,22);
+  assert(!received);
+  strcpy(response,body);strcat(response,"\nxp|abcd12345678|92!");accept(true,23);
+  assert(received==92);
   puts("cardio e painel Fit OK");
 }
