@@ -23,6 +23,13 @@ static bool parseText(const std::string &text,fit::Plan &p,int &generation){
   return fit::parse(response,p,generation);
 }
 int main(int argc,char **argv){
+  static_assert(sizeof(fit::Row)==52,"A ficha cresceu");
+  assert(fit::fitLevel(0)==1&&fit::fitLevel(3)==2&&fit::fitLevel(199)==99);
+  assert(fit::fitLevel(200)==100&&fit::fitLevel(100000)==100);
+  for(int i=1;i<=200;i++){
+    int diff=fit::fitLevel(i)-fit::fitLevel(i-1);
+    assert(diff==0||diff==1);
+  }
   std::string dir=argc>1?argv[1]:"tests/fixtures";
   fit::Plan p;int generation;
   std::string full=load(dir+"/ritmo_sync.txt");
