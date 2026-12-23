@@ -143,8 +143,8 @@ void load(){
   if(x1.valid() && (!x2.valid() || int32_t(x1.seq-x2.seq)>0))extra=x1;
   else if(x2.valid())extra=x2;
   Save x,y;
-  if(memory.getBytesLength("v4a")==sizeof x)memory.getBytes("v4a",&x,sizeof x);
-  if(memory.getBytesLength("v4b")==sizeof y)memory.getBytes("v4b",&y,sizeof y);
+  loadSlot(memory,"v4a",x);
+  loadSlot(memory,"v4b",y);
   if(auto current=latest(x,y)){
     state=*current;
     // Registro anterior ao v4: já migrado, só ocupava espaço na NVS.
@@ -182,6 +182,18 @@ void textLine(const char*,int,uint16_t=white,int=1);
 #include "Portal.h"
 #include "Power.h"
 void scroll(const char*,int,Tick);
+void receiveFitXP(const char *owner,uint32_t total,Tick n){
+  if(!nv)return;
+  const uint32_t before=pet.xp/100;
+  const int gained=creditFit(memory,state,owner,total);
+  if(gained<0){notice("Erro memoria XP",SAD,n);return;}
+  if(!gained)return;
+  dirty=true;
+  static char label[24];
+  if(pet.xp/100>before)life.entry(GROW);
+  snprintf(label,sizeof label,"Ritmo +%d XP",gained);
+  notice(label,PROUD,n);
+}
 #include "Fit.h"
 #include "Online.h"
 // Le a bateria a cada 2 s (8 amostras), troca Mesa/Portatil no modo automatico, avisa com
