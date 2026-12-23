@@ -24,7 +24,24 @@ Nesta versão o Bluetooth está desligado no C3. Os lugares de Bluetooth e Músi
 
 **Falha** · No Ritmo, a série de força enviada pelo Mini entra como feita até a falha. Se sobraram repetições, corrija em **Ainda faria**, na série concluída.
 
-Em Ritmo e Treino Ritmo, A+B por dois segundos registra água. Segure A por um segundo para voltar ao rosto. O painel alterna automaticamente em modo Mesa. O painel Ritmo usa o total histórico de treinos finalizados com pelo menos um registro feito. O nível vai de 1 a 100, com uma subida a cada dois ou três treinos, até atingir 100 aos 200 treinos. A faixa aparece no nível 10, os braços no 20, os halteres no 40, a medalha no 50 e a coroa no 100. O XP geral do pet continua separado.
+Em Ritmo e Treino Ritmo, A+B por dois segundos registra água. Segure A por um segundo para voltar ao rosto. O painel alterna automaticamente em modo Mesa. O painel Ritmo usa o total histórico de treinos finalizados com pelo menos um registro feito. O nível vai de 1 a 100, com uma subida a cada dois ou três treinos, até atingir 100 aos 200 treinos. A faixa aparece no nível 10, os braços no 20, os halteres no 40, a medalha no 50 e a coroa no 100. A idade e o nível Fit continuam ligados ao número de treinos. As atividades também rendem XP para o nível geral do pet.
+
+### XP do Ritmo
+
+| Atividade | XP |
+| --- | ---: |
+| Série de força feita | 1 |
+| Exercício com todos os registros feitos, inclusive cardio | 5 |
+| Treino encerrado com algum registro feito | 20 |
+| Nova maior carga por exercício e referência no treino, acima de uma marca anterior | 15 |
+| Meta de água alcançada no dia | 10 |
+| Meta de treinos da semana, a partir de segunda-feira | 50 |
+
+O primeiro sync com a API atualizada inclui o histórico disponível, usando as metas configuradas no Ritmo para avaliar dias e semanas passados. Oito exercícios de força com quatro séries cada e o treino encerrado rendem 92 XP antes de bônus. Cardio não conta como série de força.
+
+O Mini pede o total acumulado depois de enviar a fila. Uma atividade salva pelo celular também conta. Se estiver offline, aguarde Fila 0 antes de encerrar a sessão e sincronize novamente após finalizar para receber os bônus. A tela exibe o acréscimo e a aba PET mostra o XP geral. Cada recompensa observada fica registrada no servidor. Desfazer uma marcação não remove o XP nem permite ganhar de novo pela mesma chave.
+
+Atualize o Ritmo e o firmware. A API antiga mantém a ficha, mas não envia XP. O novo firmware lê os registros v4 e passa a salvar o XP e o total já recebido juntos em v5. Versões antigas não leem esse novo formato, então evite voltar ao firmware antigo depois da migração.
 
 ### Idade virtual e rosto
 
