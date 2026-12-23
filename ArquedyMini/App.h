@@ -499,8 +499,9 @@ void scroll(const char *s,int y,Tick n){
   for(int i=0;i<20;i++){int j=(pos+i)%(len+4);buf[i]=j<len?s[j]:' ';}
   textLine(buf,y);
 }
+int portraitLevel(){return fit::box.linked?fit::fitLevel(fit::plan.total):0;}
 void eyes(Mood m,Tick n){
-  portrait.paint(g,m,n,n-acting.began,life,pet.palette,seed,1+pet.xp/100);
+  portrait.paint(g,m,n,n-acting.began,life,pet.palette,seed,1+pet.xp/100,portraitLevel());
 }
 const char* const expressions[]={"Ironico","Carinhoso","Brincalhao","Com sono","Feliz","Irritado","Focado","Musical","Curioso","Dormindo","Triste","Entediado","Rindo","Piscadinha","Espirro","Mosca","Borboleta","Confuso","Surpreso","Bocejo","Apaixonado","Orgulhoso","Timido","Suando","Bravo","Pensando","Sonhando","Estrelinhas"};
 static_assert(sizeof expressions/sizeof *expressions==MOOD_COUNT,"expressoes");
@@ -726,12 +727,12 @@ void draw(Tick n){
         textLine(cursor==3 && !cfg.reminder?"Desligado":b,50,white,2);
         textLine("A Prox   B Muda",85);textLine("B 1s Salvar e sair",104,muted);break;}
       case SHOW:
-        portrait.paint(g,Mood(cursor),n,n%4600,life,pet.palette,seed,1+pet.xp/100);
+        portrait.paint(g,Mood(cursor),n,n%4600,life,pet.palette,seed,1+pet.xp/100,portraitLevel());
         g.fillRoundRect(5,83,118,21,5,cardBlue);textLine(expressions[cursor],90,white);textLine("A Prox    B Menu",116,muted);break;
       case STORE:{
         snprintf(b,sizeof b,"%lu moedas",(unsigned long)life.coins);textLine(b,5,gold);
         Life preview=life;preview.gear=cursor;
-        portrait.paint(g,DRY,n,0,preview,pet.palette,seed,1);
+        portrait.paint(g,DRY,n,0,preview,pet.palette,seed,1,portraitLevel());
         textLine(gearNames[cursor],91);snprintf(b,sizeof b,"B Comprar por %d",prices[cursor]);
         textLine(life.owned&(1<<cursor)?"B Equipar":b,108,cyan);break;}
       case JOURNAL:
@@ -954,7 +955,9 @@ inline void appTick(){
     if(page==FACE && visit==HOME_FACE && !sleep && !focus.running && !phone::snapshot().playing &&
         n-speechAt>=300000 && n-noticed>=duration && dice()%3==0){
       auto m=life.mood(pet,hour,false,false);
-      notice(life.say(m,dice()),m,n,3600);speechAt=n;
+      const auto roll=dice();
+      const char *phrase=(m==DRY||m==FUN||m==SWEET)?ageLine(portraitLevel(),roll):nullptr;
+      notice(phrase?phrase:life.say(m,roll),m,n,3600);speechAt=n;
     }
   }
   assist.tick(n,life.sleeping(hour));
