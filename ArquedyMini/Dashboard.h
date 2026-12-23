@@ -91,7 +91,11 @@ void dashboard(Tick n,Mood m,bool note,const char *song){
     textLine("B Carinho",97,muted);
   }else if(tab==PET_TAB){
     char b[36];
-    textLine(persona.unread?"MEU PET   Carta*":"MEU PET",73,cyan);
+    if(fit::box.linked){
+      int lv=portraitLevel(),age=fitAge(lv);
+      snprintf(b,sizeof b,"Fit %d  %d %s%s",lv,age,age==1?"ano":"anos",persona.unread?" *":"");
+      textLine(b,73,cyan);
+    }else textLine(persona.unread?"MEU PET   Carta*":"MEU PET",73,cyan);
     snprintf(b,sizeof b,"Nivel %lu   %lu XP",1ul+pet.xp/100,(unsigned long)pet.xp);
     textLine(b,85,white);
     g.fillRoundRect(8,96,112,3,1,cardBlue);
