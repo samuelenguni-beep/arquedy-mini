@@ -26,6 +26,21 @@ Nesta versão o Bluetooth está desligado no C3. Os lugares de Bluetooth e Músi
 
 Em Ritmo e Treino Ritmo, A+B por dois segundos registra água. Segure A por um segundo para voltar ao rosto. O painel alterna automaticamente em modo Mesa. O painel Ritmo usa o total histórico de treinos finalizados com pelo menos um registro feito. O nível vai de 1 a 100, com uma subida a cada dois ou três treinos, até atingir 100 aos 200 treinos. A faixa aparece no nível 10, os braços no 20, os halteres no 40, a medalha no 50 e a coroa no 100. O XP geral do pet continua separado.
 
+### Idade virtual e rosto
+
+Com o Ritmo vinculado, a aba PET mostra o nível Fit e a idade virtual acima do nível de XP. O asterisco indica carta nova. O perfil mostra a fase. A idade acompanha o histórico da ficha sincronizada, inclusive offline, e não avança por tempo de uso. Desvincular restaura o rosto clássico. A primeira sincronização com outra conta usa o histórico dessa conta.
+
+| Nível Fit | Idade ao entrar | Fase | Traço do rosto |
+| --- | --- | --- | --- |
+| 1 | 1 ano | Bebê | Antena enrolada e bochechas |
+| 10 | 6 anos | Criança | Faixa vermelha |
+| 25 | 15 anos | Adolescente | Fones roxos e sorriso de canto |
+| 50 | 30 anos | Adulto | Faixa verde com medalha |
+| 75 | 50 anos | Veterano | Têmporas prateadas e óculos |
+| 100 | 80 anos | Mestre | Barba e coroa |
+
+Entre os marcos, a idade aumenta gradualmente. As falas espontâneas podem variar conforme a fase. Permanecem as emoções, as preferências de personalidade e os acessórios comprados. No Mestre, laço ou coroa da loja têm prioridade sobre a coroa automática.
+
 **Cardio no Treino Ritmo** · Confira a duração em minutos. Para ajustar, segure B por 1 s, use A para diminuir ou B para aumentar (1 a 300 min) e segure B por 1 s para sair do ajuste. Toque A para registrar o tempo. É a duração informada, sem cronômetro automático. O Mini envia os minutos na mesma fila das séries e passa ao próximo exercício sem descanso após o cardio. Aguarde Fila 0 antes de finalizar no celular.
 
 **Jogos novos** · Em Par ou ímpar, A escolhe par e B escolhe ímpar. Em Maior número, escolha o lado do maior valor com A ou B. Acerte oito rodadas de três segundos. Os jogos usam as recompensas locais existentes sem mudar o formato dos recordes dos oito jogos anteriores.
