@@ -99,7 +99,7 @@ bool prepare(Tick n){
   if(sending){
     auto &r=box.rows[0];
     snprintf(request,sizeof request,"%s|%s|%s|%lu|%u|%lu|%d",box.token,r.kind=='s'?"set":r.kind=='w'?"drink":"undo",r.id,(unsigned long)r.grams,unsigned(r.qty),(unsigned long)r.stamp,box.generation);
-  }else snprintf(request,sizeof request,"%s|%s",box.token,pairing?"pair":"sync");
+  }else snprintf(request,sizeof request,"%s|%s",box.token,pairing?"pair":"sync|xp");
   attempt=n;urgent=false;return true;
 #else
   return false;
@@ -136,6 +136,8 @@ void accept(bool ok,Tick n){
     strcpy(pin,response+4);failed=false;return;
   }
   if(box.count||edit||picking){urgent=true;return;}
+  // parse() tokeniza a ficha. Guarde apenas um ponteiro para o sufixo opcional.
+  const char *xp=strstr(response,"\nend\nxp|");
   Plan *p=new(std::nothrow) Plan();
   int generation=0;
   if(!p||!parse(response,*p,generation)){delete p;return;}
@@ -160,6 +162,10 @@ void accept(bool ok,Tick n){
     else{storeError=true;notice("Ficha so na RAM",DRY,n);}
   }
   delete p;
+  if(xp){
+    char owner[13];unsigned int total=0;
+    if(readAward(xp+8,owner,total))receiveFitXP(owner,total,n);
+  }
   waterDay=today();
   cfg.cups=min(100,plan.water/250);cfg.waterGoal=min(24,(plan.goal+249)/250);
   if(plan.water>=plan.goal){assist.pending&=~8;assist.delayed&=~8;}
