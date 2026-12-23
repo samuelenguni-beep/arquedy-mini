@@ -59,6 +59,11 @@ void notice(const char *s,Mood,Tick,Tick=2600){said=s;}
 void bell(const char *s,Tick n){screen.wake(n);notice(s,HAPPY,n);}
 void textLine(const char *s,int,uint16_t=white,int=1){shown+=s;shown+='\n';}
 void networkBegin(){}
+uint32_t receivedXP=0;
+void receiveFitXP(const char *owner,uint32_t total,Tick){
+  assert(!strcmp(owner,"abcd12345678"));
+  receivedXP=total;
+}
 #include "../ArquedyMini/Fit.h"
 }
 using namespace ui;
@@ -86,7 +91,11 @@ int main(){
   const std::string remada1=row('1',1,2,"Remada alta"),remada2=row('2',2,2,"Remada alta"),
     rosca1=row('3',1,2,"Rosca direta"),rosca2=row('4',2,2,"Rosca direta"),supino=row('5',1,1,"Supino reto");
   board=10000;screen.begin(board);page=PLAYER;fit::box.linked=true;fit::previousTick=board;
-  receive(sheet({remada1,remada2,rosca1,rosca2,supino}),board);
+  const auto initial=sheet({remada1,remada2,rosca1,rosca2,supino});
+  receive(initial,board);
+  assert(receivedXP==0);
+  receive(initial+"\nxp|abcd12345678|92!",board);
+  assert(receivedXP==92);
   assert(!strcmp(current(),"Remada alta")&&sees("B Trocar exercicio"));
 
   // Remada ocupada: B abre a lista já no próximo; B faz esse.
