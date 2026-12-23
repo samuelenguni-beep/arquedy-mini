@@ -24,7 +24,9 @@ Nesta versão o Bluetooth está desligado no C3. Os lugares de Bluetooth e Músi
 
 **Falha** · No Ritmo, a série de força enviada pelo Mini entra como feita até a falha. Se sobraram repetições, corrija em **Ainda faria**, na série concluída.
 
-Em Ritmo e Treino Ritmo, A+B por dois segundos registra água. Segure A por um segundo para voltar ao rosto. O painel alterna automaticamente em modo Mesa. Os níveis sobem com 3, 7, 15, 30, 50, 75, 100, 150 e 200 treinos concluídos com algum registro feito. O nível nunca cai por faltar um dia.
+Em Ritmo e Treino Ritmo, A+B por dois segundos registra água. Segure A por um segundo para voltar ao rosto. O painel alterna automaticamente em modo Mesa. O painel Ritmo usa o total histórico de treinos finalizados com pelo menos um registro feito. O nível vai de 1 a 100, com uma subida a cada dois ou três treinos, até atingir 100 aos 200 treinos. A faixa aparece no nível 10, os braços no 20, os halteres no 40, a medalha no 50 e a coroa no 100. O XP geral do pet continua separado.
+
+**Cardio no Treino Ritmo** · Confira a duração em minutos. Para ajustar, segure B por 1 s, use A para diminuir ou B para aumentar (1 a 300 min) e segure B por 1 s para sair do ajuste. Toque A para registrar o tempo. É a duração informada, sem cronômetro automático. O Mini envia os minutos na mesma fila das séries e passa ao próximo exercício sem descanso após o cardio. Aguarde Fila 0 antes de finalizar no celular.
 
 **Jogos novos** · Em Par ou ímpar, A escolhe par e B escolhe ímpar. Em Maior número, escolha o lado do maior valor com A ou B. Acerte oito rodadas de três segundos. Os jogos usam as recompensas locais existentes sem mudar o formato dos recordes dos oito jogos anteriores.
 
