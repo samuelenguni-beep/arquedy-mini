@@ -335,20 +335,52 @@ struct Life {
 };
 // O registro antigo permanece intacto nas chaves a/b.
 struct Save {
-  uint32_t magic=0x41525104,seq=0;
+  uint32_t magic=0x41525105,seq=0;
   Pet pet;
   Life life;
+  uint32_t credited=0;
+  char owner[13]={};
   uint32_t crc=0;
-  uint32_t checksum()const{
+  uint32_t checksum(size_t bytes=offsetof(Save,crc))const{
     const uint8_t *ptr=reinterpret_cast<const uint8_t*>(this);uint32_t c=~0u;
-    for(size_t i=0;i<offsetof(Save,crc);i++){
+    for(size_t i=0;i<bytes;i++){
       c^=ptr[i];for(int j=0;j<8;j++)c=(c>>1)^((c&1)?0xedb88320u:0);
     }
     return ~c;
   }
-  bool valid()const{return magic==0x41525104 && checksum()==crc && pet.palette<4 &&
+  bool valid()const{return magic==0x41525105 && !owner[12] && checksum()==crc && pet.palette<4 &&
     life.gear<5 && life.size<3 && life.count<=8 && life.phase<=FUN;}
 };
+// Os dois slots alternados podem conter versões diferentes durante a migração.
+// O CRC v4 ficava exatamente na posição do novo contador.
+template<class M> void loadSlot(M &mem,const char *key,Save &out){
+  const size_t len=mem.getBytesLength(key),old=offsetof(Save,credited);
+  if(len!=sizeof out&&len!=old+sizeof(uint32_t))return;
+  if(mem.getBytes(key,&out,len)!=len){out=Save{};return;}
+  if(len==sizeof out)return;
+  if(out.magic!=0x41525104||out.credited!=out.checksum(old)){out=Save{};return;}
+  out.magic=0x41525105;out.credited=0;out.crc=out.checksum();
+}
+// XP e cursor são cobertos pelo mesmo CRC. Só arquiva a conta ao trocar de dono.
+template<class M> int creditFit(M &mem,Save &s,const char *owner,uint32_t total){
+  if(!total||strlen(owner)!=12)return 0;
+  uint32_t prev=s.credited;
+  if(strcmp(s.owner,owner)){
+    char key[14]="x";
+    if(s.owner[0]){
+      strcpy(key+1,s.owner);
+      if(mem.putBytes(key,&prev,sizeof prev)!=sizeof prev)return -1;
+    }
+    strcpy(key+1,owner);
+    prev=0;
+    if(mem.getBytesLength(key)&&mem.getBytes(key,&prev,sizeof prev)!=sizeof prev)return -1;
+  }
+  if(total<=prev)return 0;
+  uint32_t delta=total-prev;
+  if(delta>0x7fffffffu||s.pet.xp>0xffffffffu-delta)return -1;
+  strcpy(s.owner,owner);s.credited=total;s.pet.xp+=delta;
+  return int(delta);
+}
 inline const Save* latest(const Save&a,const Save&b){
   if(!a.valid())return b.valid()?&b:nullptr;
   return !b.valid() || int32_t(a.seq-b.seq)>0?&a:&b;
