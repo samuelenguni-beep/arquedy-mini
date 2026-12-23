@@ -31,3 +31,20 @@ bool parse(char *text,Plan &p,int &generation){
   }
   line=strtok_r(nullptr,"\n",&saveLine);return line&&!strcmp(line,"end");
 }
+
+// 12 dígitos hexadecimais, total decimal e marcador final contra corte de rede.
+inline bool readAward(const char *p,char (&owner)[13],unsigned int &total){
+  for(int i=0;i<12;i++){
+    const char c=*p++;
+    if(!((c>='0'&&c<='9')||(c>='a'&&c<='f')))return false;
+    owner[i]=c;
+  }
+  owner[12]=0;
+  if(*p++!='|'||*p<'0'||*p>'9')return false;
+  total=0;
+  while(*p>='0'&&*p<='9'){
+    if(total>99999999u)return false;
+    total=total*10+unsigned(*p++-'0');
+  }
+  return *p=='!'&&!p[1];
+}
