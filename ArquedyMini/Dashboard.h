@@ -194,7 +194,7 @@ void experienceStatus(){
     y=x*.03141076f+y*.99950656f;x=next;
   }
   snprintf(b,sizeof b,"%d",pct);textLine(b,36,white,2);
-  textLine("de 100 XP",56,muted);
+  textLine("/ 100 XP",54,muted);
   g.fillRoundRect(4,87,120,21,5,cardBlue);
   snprintf(b,sizeof b,"Total %lu XP",(unsigned long)pet.xp);textLine(b,89,cyan);
   snprintf(b,sizeof b,pct==99?"Falta %d XP":"Faltam %d XP",100-pct);textLine(b,99,white);
