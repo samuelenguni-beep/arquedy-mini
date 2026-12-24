@@ -5,6 +5,20 @@ namespace fit {
 #include "FitStore.h"
 Outbox box;
 Plan plan;
+int baseline=0;
+int workouts(int total){return total>baseline?total-baseline:0;}
+// Somente uma consulta iniciada DEPOIS dos cinco segundos pode confirmar.
+struct Restart {
+  Tick since=0,held=0;
+  bool holding=false,waiting=false,inFlight=false,ready=false;
+  bool hold(bool both,Tick now){
+    if(!both||waiting){holding=false;return false;}
+    if(!holding){holding=true;held=now;}
+    if(now-held<5000)return false;
+    holding=false;return true;
+  }
+  void begin(Tick now){since=now;waiting=true;ready=inFlight=false;}
+} restart;
 bool pairing=false,urgent=false,failed=false,blocked=false,sending=false;
 char pin[7]={},request[160],url[240],response[3586];
 int edit=0,slide=0;
@@ -96,6 +110,7 @@ bool prepare(Tick n){
   if(!path||strncmp(base,"https://",8)||path-base>205)return false;
   snprintf(url,sizeof url,"%.*s/v1/ritmo/sincronizar",int(path-base),base);
   sending=box.count!=0;
+  restart.inFlight=restart.waiting&&!sending&&!pairing;
   if(sending){
     auto &r=box.rows[0];
     snprintf(request,sizeof request,"%s|%s|%s|%lu|%u|%lu|%d",box.token,r.kind=='s'?"set":r.kind=='w'?"drink":"undo",r.id,(unsigned long)r.grams,unsigned(r.qty),(unsigned long)r.stamp,box.generation);
@@ -149,7 +164,7 @@ void accept(bool ok,Tick n){
   if(strcmp(plan.session,p->session)){remaining=0;paused=false;}
   bool start=strcmp(plan.session,p->session)&&p->count;
   if(start){lastInput=n;activeAt=n;edit=0;}
-  if(fitLevel(p->total)>fitLevel(plan.total))notice("Subi de nivel!",STAR,n);
+  if(fitLevel(workouts(p->total))>fitLevel(workouts(plan.total)))notice("Subi de nivel!",STAR,n);
   else if(p->total>plan.total)notice("Orgulho de voce!",PROUD,n);
   else if(start)notice("Bora treinar!",FOCUSED,n);
   else if(p->water>=p->goal&&plan.water<plan.goal)notice("Meta de agua!",HAPPY,n);
@@ -164,7 +179,10 @@ void accept(bool ok,Tick n){
   delete p;
   if(xp){
     char owner[13];unsigned int total=0;
-    if(readAward(xp+8,owner,total))receiveFitXP(owner,total,n);
+    if(readAward(xp+8,owner,total)){
+      receiveFitXP(owner,total,n);
+      if(restart.inFlight&&restart.waiting)restart.ready=true;
+    }
   }
   waterDay=today();
   cfg.cups=min(100,plan.water/250);cfg.waterGoal=min(24,(plan.goal+249)/250);
@@ -312,7 +330,7 @@ void draw(Tick n){
     return;
   }
   if(slide==0){
-    const int level=fitLevel(plan.total);
+    const int level=fitLevel(workouts(plan.total));
     snprintf(b,sizeof b,"Nivel %d / 100",level);textLine(b,24,gold);
     // Desenho direto no canvas existente, sem sprites ou buffers extras.
     const int radius=10+level/20;
@@ -342,7 +360,7 @@ void draw(Tick n){
     }
     g.fillRect(14,79,100,3,0x4208);
     g.fillRect(14,79,level,3,body);
-    snprintf(b,sizeof b,"%d treinos",plan.total);textLine(b,84);
+    snprintf(b,sizeof b,"%d treinos",workouts(plan.total));textLine(b,84);
   }else if(slide==1){
     snprintf(b,sizeof b,"Semana %d/%d",plan.week,plan.days);textLine(b,34,cyan);
     snprintf(b,sizeof b,"Cardio %d min",plan.minutes);textLine(b,55);
