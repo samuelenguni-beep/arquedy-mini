@@ -111,10 +111,15 @@ void dashboard(Tick n,Mood m,bool note,const char *song){
     }
   }else if(tab==STATUS_TAB){
     char b[32];
-    textLine("META DIARIA",73,cyan);
-    snprintf(b,sizeof b,"%u / %u min",unsigned(extra.history[0].focusMin),unsigned(extra.goal));
-    textLine(b,86,white);
-    if(!note)textLine("B Ver status",105,muted);
+    const int earned=int(pet.xp%100);
+    snprintf(b,sizeof b,"Nivel %lu",1ul+pet.xp/100);textLine(b,73,cyan);
+    snprintf(b,sizeof b,"Total %lu XP",(unsigned long)pet.xp);textLine(b,85,white);
+    g.fillRoundRect(8,96,112,3,1,cardBlue);
+    if(earned)g.fillRect(8,96,earned*112/100,3,cyan);
+    if(!note){
+      snprintf(b,sizeof b,earned==99?"Falta %d XP   B Ver":"Faltam %d XP   B Ver",100-earned);
+      textLine(b,105,muted);
+    }
   }else if(tab==MENU_TAB){
     textLine("MENU",73,cyan);
     textLine(items[selected],86,white);
@@ -176,11 +181,11 @@ void clockCard(Tick n){
   textLine(hour<0?"Sem hora NTP":welcome,94);
   g.fillRoundRect(3,107,122,17,5,cardBlue);textLine(dateText,112,cyan);
 }
-void productivity(){
-  unsigned minutes=extra.history[0].focusMin;
-  unsigned pct=extra.goal?minutes*100u/extra.goal:0;
-  if(pct>100)pct=100;
-  textLine("PRODUTIVIDADE",4,cyan);
+void experienceStatus(){
+  const int pct=int(pet.xp%100);
+  char b[32];
+  snprintf(b,sizeof b,"Nivel %lu",1ul+pet.xp/100);
+  textLine(b,4,cyan);
   // Rotate one point by 1.8 degrees per step without per-frame trig calls.
   float x=0,y=-31;
   for(int i=0;i<200;i++){
@@ -188,10 +193,11 @@ void productivity(){
     float next=x*.99950656f-y*.03141076f;
     y=x*.03141076f+y*.99950656f;x=next;
   }
-  char b[24];snprintf(b,sizeof b,"%u%%",pct);textLine(b,38,white,2);
-  textLine("HOJE",57,muted);
-  g.fillRoundRect(4,89,120,19,5,cardBlue);
-  snprintf(b,sizeof b,"%u / %u min",minutes,unsigned(extra.goal));textLine(b,95,cyan);
+  snprintf(b,sizeof b,"%d",pct);textLine(b,36,white,2);
+  textLine("de 100 XP",56,muted);
+  g.fillRoundRect(4,87,120,21,5,cardBlue);
+  snprintf(b,sizeof b,"Total %lu XP",(unsigned long)pet.xp);textLine(b,89,cyan);
+  snprintf(b,sizeof b,pct==99?"Falta %d XP":"Faltam %d XP",100-pct);textLine(b,99,white);
   textLine("A Pet     B Menu",115,muted);
 }
 void trophy(int id,bool popup){
