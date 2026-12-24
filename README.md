@@ -41,11 +41,22 @@ O primeiro sync com a API atualizada inclui o histórico disponível, usando as 
 
 O Mini pede o total acumulado depois de enviar a fila. Uma atividade salva pelo celular também conta. Se estiver offline, aguarde Fila 0 antes de encerrar a sessão e sincronize novamente após finalizar para receber os bônus. A tela exibe o acréscimo e a aba PET mostra o XP geral. Cada recompensa observada fica registrada no servidor. Desfazer uma marcação não remove o XP nem permite ganhar de novo pela mesma chave.
 
-Atualize o Ritmo e o firmware. A API antiga mantém a ficha, mas não envia XP. O novo firmware lê os registros v4 e passa a salvar o XP e o total já recebido juntos em v5. Versões antigas não leem esse novo formato, então evite voltar ao firmware antigo depois da migração.
+Atualize o Ritmo e o firmware. A API antiga mantém a ficha, mas não envia XP. O novo firmware lê registros v4 e v5 e grava em v6 o pet, o saldo já recebido e o início da nova vida. Versões antigas não leem esse novo formato, então evite voltar ao firmware antigo depois da migração.
+
+### Renascer
+
+1. Se o Mini estiver vinculado, sincronize até aparecer **Fila 0** e finalize o treino aberto no Ritmo. Deixe o Wi-Fi disponível.
+2. Abra **Menu → Renascer** com B. A instalação do firmware não reinicia o personagem.
+3. Segure A e B juntos por 5 segundos, até completar a barra. Soltar antes interrompe a contagem. Um toque separado em A ou B cancela.
+4. Aguarde **Renasci! Nivel 1**. Com vínculo, o Mini espera até 30 segundos por uma consulta nova com XP. Sem resposta válida, com fila pendente ou treino em aberto, o progresso fica como estava.
+
+O pet volta a bebê, com 1 ano virtual, nível 1, zero XP, moedas, missões e conquistas. O diário do personagem, a sequência e os contadores pessoais começam de novo. Os acessórios comprados continuam disponíveis, sem nenhum equipado. Para recuperar os selos de coleção, equipe os itens novamente. O nome, as preferências, o Wi-Fi, o vínculo, o histórico do aplicativo e os registros locais de treino são preservados.
+
+O Mini guarda o XP acumulado e a quantidade de treinos informados pelo Ritmo como ponto de partida. Só aumentos a partir desses saldos contam. O painel semanal e a água continuam mostrando os valores reais do aplicativo. Se apagar treinos antigos no Ritmo, a contagem de progresso pode cair até serem registrados novos treinos. Sem vínculo, o renascimento é local e a primeira sincronização futura define o saldo inicial.
 
 ### Idade virtual e rosto
 
-Com o Ritmo vinculado, a aba PET mostra o nível Fit e a idade virtual acima do nível de XP. O asterisco indica carta nova. O perfil mostra a fase. A idade acompanha o histórico da ficha sincronizada, inclusive offline, e não avança por tempo de uso. Desvincular restaura o rosto clássico. A primeira sincronização com outra conta usa o histórico dessa conta.
+Com o Ritmo vinculado, a aba PET mostra o nível Fit e a idade virtual acima do nível de XP. O asterisco indica carta nova. O perfil mostra a fase. A idade acompanha o histórico da ficha sincronizada, inclusive offline, e não avança por tempo de uso. Antes de usar Renascer, desvincular restaura o rosto clássico e vincular outra conta usa o histórico dela. Depois de renascer, vincular uma conta diferente inicia uma nova contagem Fit pelo saldo dessa conta.
 
 | Nível Fit | Idade ao entrar | Fase | Traço do rosto |
 | --- | --- | --- | --- |
