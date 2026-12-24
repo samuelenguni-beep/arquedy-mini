@@ -40,5 +40,25 @@ int main(){
   m.full=false;assert(creditFit(m,next,b,10)==10);
   assert(!creditFit(m,next,a,98)&&creditFit(m,next,a,99)==1&&next.pet.xp==232);
   m.data["v4a"][10]^=1;Save bad;loadSlot(m,"v4a",bad);assert(!bad.valid());
+  // O formato v5 já tinha XP e dono, mas ainda não guardava a origem da vida.
+  Save v5=next;v5.magic=0x41525105;v5.start.workouts=v5.checksum(offsetof(Save,start));
+  m.putBytes("legacy",&v5,offsetof(Save,start)+4);
+  Save migrated;loadSlot(m,"legacy",migrated);
+  assert(migrated.valid()&&migrated.pet.xp==232&&migrated.credited==99&&!migrated.start.active);
+  migrated.life.coins=87;migrated.life.badges=255;migrated.life.owned=31;
+  migrated.life.gear=3;migrated.life.size=2;migrated.pet.palette=3;
+  migrated.life.sleepStart=21;migrated.life.calendar(100);
+  m.full=true;
+  assert(!restartPet(m,migrated,migrated.owner,99,120,37,60));
+  assert(migrated.pet.xp==232&&migrated.life.coins==87);
+  m.full=false;
+  assert(restartPet(m,migrated,migrated.owner,99,120,37,60));
+  Save born;loadSlot(m,migrated.seq%2?"v4a":"v4b",born);
+  assert(born.valid()&&born.start.active&&born.start.workouts==120&&born.start.wins==37);
+  assert(!born.pet.xp&&!born.life.coins&&!born.life.badges&&!born.life.gear);
+  assert(born.life.owned==31&&!born.life.badgesFor(born.pet,born.start.accessories)&&born.life.age()==1);
+  assert(born.life.size==2&&born.pet.palette==3&&born.life.sleepStart==21);
+  assert(!creditFit(m,born,a,99)&&born.pet.xp==0);
+  assert(creditFit(m,born,a,105)==6&&born.pet.xp==6);
   puts("XP Fit OK");
 }
