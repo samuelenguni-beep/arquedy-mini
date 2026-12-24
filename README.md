@@ -112,7 +112,7 @@ A configuração inicial usa 100%, 300 s e automático ligado. A placa grava as 
 
 ## Interface
 
-O início mostra a hora e a temperatura externa da cidade configurada. A aba PET mostra o nível e o XP. Toque em A para ver a contagem em FOCO, a meta diária em STATUS ou a opção selecionada em MENU. A meta diária considera os minutos de sessões concluídas. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
+O início mostra a hora e a temperatura externa da cidade configurada. A aba PET mostra o nível e o XP. Toque em A para ver a contagem em FOCO, a experiência do pet em STATUS ou a opção selecionada em MENU. A meta diária de minutos continua em FOCO. Em STATUS, a barra mostra o progresso dentro do nível atual. Cada 100 XP completam um nível geral do pet, separado do nível Fit. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
 
 ![Simulação das quatro abas, clima e modo noturno com dados de exemplo](ArquedyMini/Abas.png)
 
@@ -133,7 +133,7 @@ Se os botões não têm letras, teste no rosto. O que muda o atalho é **A** (GP
 | Rosto | A curto | Alterna entre PET, FOCO, STATUS e MENU |
 | PET | B curto | Faz carinho |
 | FOCO | B curto | Abre a contagem. Outro toque em B inicia ou pausa |
-| STATUS | B curto | Mostra a meta diária. A alterna entre produtividade, atributos e perfil |
+| STATUS | B curto | Mostra o XP total e quanto falta para subir de nível. A alterna entre experiência, atributos e perfil |
 | MENU | B curto | Abre a lista de funções |
 | Rosto | B por 1 s | Abre o relógio |
 | Rosto | B por 3 s | Abre Energia |
