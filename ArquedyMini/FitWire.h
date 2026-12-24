@@ -4,6 +4,11 @@
 // não inclui cabeçalhos e usa só strtok_r, sscanf, strlen e strcmp.
 // Campos pequenos em 16 e 8 bits: 52 bytes por linha em vez de 64 (a ficha gravada cai ~0,6 KB).
 // grams fica em 32 bits porque vai até 1.000.000 (1000 kg).
+// O nível 1–10 do protocolo permanece intacto para clientes antigos.
+// O Mini calcula o nível visual também para fichas salvas antes da atualização.
+inline int fitLevel(int workouts){
+  return workouts<=0?1:workouts>=200?100:1+workouts*99/200;
+}
 struct Row {
   int grams;
   short set,total,qty,rest,cardio;
@@ -25,4 +30,21 @@ bool parse(char *text,Plan &p,int &generation){
     if(!line||sscanf(line,"%16[0-9a-f]|%hd|%hd|%d|%hd|%hd|%hd|%19[^\n]",r.id,&r.set,&r.total,&r.grams,&r.qty,&r.rest,&r.cardio,r.name)!=8||strlen(r.id)!=16)return false;
   }
   line=strtok_r(nullptr,"\n",&saveLine);return line&&!strcmp(line,"end");
+}
+
+// 12 dígitos hexadecimais, total decimal e marcador final contra corte de rede.
+inline bool readAward(const char *p,char (&owner)[13],unsigned int &total){
+  for(int i=0;i<12;i++){
+    const char c=*p++;
+    if(!((c>='0'&&c<='9')||(c>='a'&&c<='f')))return false;
+    owner[i]=c;
+  }
+  owner[12]=0;
+  if(*p++!='|'||*p<'0'||*p>'9')return false;
+  total=0;
+  while(*p>='0'&&*p<='9'){
+    if(total>99999999u)return false;
+    total=total*10+unsigned(*p++-'0');
+  }
+  return *p=='!'&&!p[1];
 }

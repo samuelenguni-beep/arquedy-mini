@@ -24,7 +24,52 @@ Nesta versão o Bluetooth está desligado no C3. Os lugares de Bluetooth e Músi
 
 **Falha** · No Ritmo, a série de força enviada pelo Mini entra como feita até a falha. Se sobraram repetições, corrija em **Ainda faria**, na série concluída.
 
-Em Ritmo e Treino Ritmo, A+B por dois segundos registra água. Segure A por um segundo para voltar ao rosto. O painel alterna automaticamente em modo Mesa. Os níveis sobem com 3, 7, 15, 30, 50, 75, 100, 150 e 200 treinos concluídos com algum registro feito. O nível nunca cai por faltar um dia.
+Em Ritmo e Treino Ritmo, A+B por dois segundos registra água. Segure A por um segundo para voltar ao rosto. O painel alterna automaticamente em modo Mesa. O painel Ritmo usa o total histórico de treinos finalizados com pelo menos um registro feito. O nível vai de 1 a 100, com uma subida a cada dois ou três treinos, até atingir 100 aos 200 treinos. A faixa aparece no nível 10, os braços no 20, os halteres no 40, a medalha no 50 e a coroa no 100. A idade e o nível Fit continuam ligados ao número de treinos. As atividades também rendem XP para o nível geral do pet.
+
+### XP do Ritmo
+
+| Atividade | XP |
+| --- | ---: |
+| Série de força feita | 1 |
+| Exercício com todos os registros feitos, inclusive cardio | 5 |
+| Treino encerrado com algum registro feito | 20 |
+| Nova maior carga por exercício e referência no treino, acima de uma marca anterior | 15 |
+| Meta de água alcançada no dia | 10 |
+| Meta de treinos da semana, a partir de segunda-feira | 50 |
+
+O primeiro sync com a API atualizada inclui o histórico disponível, usando as metas configuradas no Ritmo para avaliar dias e semanas passados. Oito exercícios de força com quatro séries cada e o treino encerrado rendem 92 XP antes de bônus. Cardio não conta como série de força.
+
+O Mini pede o total acumulado depois de enviar a fila. Uma atividade salva pelo celular também conta. Se estiver offline, aguarde Fila 0 antes de encerrar a sessão e sincronize novamente após finalizar para receber os bônus. A tela exibe o acréscimo e a aba PET mostra o XP geral. Cada recompensa observada fica registrada no servidor. Desfazer uma marcação não remove o XP nem permite ganhar de novo pela mesma chave.
+
+Atualize o Ritmo e o firmware. A API antiga mantém a ficha, mas não envia XP. O novo firmware lê registros v4 e v5 e grava em v6 o pet, o saldo já recebido e o início da nova vida. Versões antigas não leem esse novo formato, então evite voltar ao firmware antigo depois da migração.
+
+### Renascer
+
+1. Se o Mini estiver vinculado, sincronize até aparecer **Fila 0** e finalize o treino aberto no Ritmo. Deixe o Wi-Fi disponível.
+2. Abra **Menu → Renascer** com B. A instalação do firmware não reinicia o personagem.
+3. Segure A e B juntos por 5 segundos, até completar a barra. Soltar antes interrompe a contagem. Um toque separado em A ou B cancela.
+4. Aguarde **Renasci! Nivel 1**. Com vínculo, o Mini espera até 30 segundos por uma consulta nova com XP. Sem resposta válida, com fila pendente ou treino em aberto, o progresso fica como estava.
+
+O pet volta a bebê, com 1 ano virtual, nível 1, zero XP, moedas, missões e conquistas. O diário do personagem, a sequência e os contadores pessoais começam de novo. Os acessórios comprados continuam disponíveis, sem nenhum equipado. Para recuperar os selos de coleção, equipe os itens novamente. O nome, as preferências, o Wi-Fi, o vínculo, o histórico do aplicativo e os registros locais de treino são preservados.
+
+O Mini guarda o XP acumulado e a quantidade de treinos informados pelo Ritmo como ponto de partida. Só aumentos a partir desses saldos contam. O painel semanal e a água continuam mostrando os valores reais do aplicativo. Se apagar treinos antigos no Ritmo, a contagem de progresso pode cair até serem registrados novos treinos. Sem vínculo, o renascimento é local e a primeira sincronização futura define o saldo inicial.
+
+### Idade virtual e rosto
+
+Com o Ritmo vinculado, a aba PET mostra o nível Fit e a idade virtual acima do nível de XP. O asterisco indica carta nova. O perfil mostra a fase. A idade acompanha o histórico da ficha sincronizada, inclusive offline, e não avança por tempo de uso. Antes de usar Renascer, desvincular restaura o rosto clássico e vincular outra conta usa o histórico dela. Depois de renascer, vincular uma conta diferente inicia uma nova contagem Fit pelo saldo dessa conta.
+
+| Nível Fit | Idade ao entrar | Fase | Traço do rosto |
+| --- | --- | --- | --- |
+| 1 | 1 ano | Bebê | Antena enrolada e bochechas |
+| 10 | 6 anos | Criança | Faixa vermelha |
+| 25 | 15 anos | Adolescente | Fones roxos e sorriso de canto |
+| 50 | 30 anos | Adulto | Faixa verde com medalha |
+| 75 | 50 anos | Veterano | Têmporas prateadas e óculos |
+| 100 | 80 anos | Mestre | Barba e coroa |
+
+Entre os marcos, a idade aumenta gradualmente. As falas espontâneas podem variar conforme a fase. Permanecem as emoções, as preferências de personalidade e os acessórios comprados. No Mestre, laço ou coroa da loja têm prioridade sobre a coroa automática.
+
+**Cardio no Treino Ritmo** · Confira a duração em minutos. Para ajustar, segure B por 1 s, use A para diminuir ou B para aumentar (1 a 300 min) e segure B por 1 s para sair do ajuste. Toque A para registrar o tempo. É a duração informada, sem cronômetro automático. O Mini envia os minutos na mesma fila das séries e passa ao próximo exercício sem descanso após o cardio. Aguarde Fila 0 antes de finalizar no celular.
 
 **Jogos novos** · Em Par ou ímpar, A escolhe par e B escolhe ímpar. Em Maior número, escolha o lado do maior valor com A ou B. Acerte oito rodadas de três segundos. Os jogos usam as recompensas locais existentes sem mudar o formato dos recordes dos oito jogos anteriores.
 
@@ -67,7 +112,7 @@ A configuração inicial usa 100%, 300 s e automático ligado. A placa grava as 
 
 ## Interface
 
-O início mostra a hora e a temperatura externa da cidade configurada. A aba PET mostra o nível e o XP. Toque em A para ver a contagem em FOCO, a meta diária em STATUS ou a opção selecionada em MENU. A meta diária considera os minutos de sessões concluídas. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
+O início mostra a hora e a temperatura externa da cidade configurada. A aba PET mostra o nível e o XP. Toque em A para ver a contagem em FOCO, a experiência do pet em STATUS ou a opção selecionada em MENU. A meta diária de minutos continua em FOCO. Em STATUS, a barra mostra o progresso dentro do nível atual. Cada 100 XP completam um nível geral do pet, separado do nível Fit. Antes da sincronização, o relógio mostra traços. A temperatura também mostra traços quando a previsão está ausente ou tem 30 minutos ou mais.
 
 ![Simulação das quatro abas, clima e modo noturno com dados de exemplo](ArquedyMini/Abas.png)
 
@@ -88,7 +133,7 @@ Se os botões não têm letras, teste no rosto. O que muda o atalho é **A** (GP
 | Rosto | A curto | Alterna entre PET, FOCO, STATUS e MENU |
 | PET | B curto | Faz carinho |
 | FOCO | B curto | Abre a contagem. Outro toque em B inicia ou pausa |
-| STATUS | B curto | Mostra a meta diária. A alterna entre produtividade, atributos e perfil |
+| STATUS | B curto | Mostra o XP total e quanto falta para subir de nível. A alterna entre experiência, atributos e perfil |
 | MENU | B curto | Abre a lista de funções |
 | Rosto | B por 1 s | Abre o relógio |
 | Rosto | B por 3 s | Abre Energia |

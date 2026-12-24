@@ -1,6 +1,8 @@
 #pragma once
 // Inside ui, after topBar and outsideTemp.
 const char* stageName(){
+  int lv=portraitLevel();
+  if(lv)return lv<10?"Bebe":lv<25?"Crianca":lv<50?"Adolescente":lv<75?"Adulto":lv<100?"Veterano":"Mestre";
   unsigned level=1+pet.xp/100;
   return level<=10?"Bebe":level<=25?"Jovem":level<=50?"Explorador":
          level<=100?"Adulto":level<=200?"Sabio":"Lendario";

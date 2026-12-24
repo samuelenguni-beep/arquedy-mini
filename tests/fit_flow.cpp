@@ -59,6 +59,11 @@ void notice(const char *s,Mood,Tick,Tick=2600){said=s;}
 void bell(const char *s,Tick n){screen.wake(n);notice(s,HAPPY,n);}
 void textLine(const char *s,int,uint16_t=white,int=1){shown+=s;shown+='\n';}
 void networkBegin(){}
+uint32_t receivedXP=0;
+void receiveFitXP(const char *owner,uint32_t total,Tick){
+  assert(!strcmp(owner,"abcd12345678"));
+  receivedXP=total;
+}
 #include "../ArquedyMini/Fit.h"
 }
 using namespace ui;
@@ -86,7 +91,11 @@ int main(){
   const std::string remada1=row('1',1,2,"Remada alta"),remada2=row('2',2,2,"Remada alta"),
     rosca1=row('3',1,2,"Rosca direta"),rosca2=row('4',2,2,"Rosca direta"),supino=row('5',1,1,"Supino reto");
   board=10000;screen.begin(board);page=PLAYER;fit::box.linked=true;fit::previousTick=board;
-  receive(sheet({remada1,remada2,rosca1,rosca2,supino}),board);
+  const auto initial=sheet({remada1,remada2,rosca1,rosca2,supino});
+  receive(initial,board);
+  assert(receivedXP==0);
+  receive(initial+"\nxp|abcd12345678|92!",board);
+  assert(receivedXP==92);
   assert(!strcmp(current(),"Remada alta")&&sees("B Trocar exercicio"));
 
   // Remada ocupada: B abre a lista já no próximo; B faz esse.
@@ -162,5 +171,20 @@ int main(){
   // Dois exercícios seguidos com o mesmo nome curto: a série recomeça e separa os dois.
   for(int i=0;i<6;i++)strcpy(p.row[i].name,"Igual");
   assert(fit::groupEnd(p,0)==3&&fit::groupEnd(p,3)==6);
+  auto &reset=fit::restart;
+  assert(!reset.hold(true,0)&&!reset.hold(true,4999));
+  assert(!reset.hold(false,5000)&&!reset.hold(true,5001));
+  assert(!reset.hold(true,10000)&&reset.hold(true,10001));
+  // Uma resposta que já estava em voo ou sem XP não pode confirmar.
+  fit::box.linked=true;reset.begin(10001);
+  receive(initial+"\nxp|abcd12345678|92!",board);
+  assert(!reset.ready);
+  fit::urgent=true;fit::box.count=0;fit::edit=0;fit::picking=false;
+  assert(fit::prepare(board));receive(initial,board);assert(!reset.ready);
+  fit::urgent=true;assert(fit::prepare(board));
+  receive(initial+"\nxp|abcd12345678|92!",board);assert(reset.ready);
+  fit::baseline=180;
+  assert(fit::workouts(179)==0&&fit::fitLevel(fit::workouts(180))==1);
+  assert(fit::fitLevel(fit::workouts(183))==2&&fit::fitLevel(fit::workouts(380))==100);
   puts("fluxo Fit OK");
 }

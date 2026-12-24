@@ -97,14 +97,14 @@ void writeSettings(){
   if(!configError){cfg=next;assist.changed=false;}
 }
 Touch touch;
-enum Screen { FACE, MENU, CLOCK, CHRONO, PORTAL, GAMES, POMODORO, GYM, PAIR, PLAYER, COUNTDOWN, WATER, ALARM, LAPS, OPTIONS, STATUS, COLORS, SIZE_PICK, QUESTS, TROPHIES, STORE, JOURNAL, SHOW, STYLES, DAILY, DIAG, VOL, ENERGY, HIBERNATE, POWER_OFF, LOCAL_WEATHER, FOOTBALL, HEADLINES, DISPLAY_PREFS, TASK_LIST, PET_HOUSE, PET_PROFILE, PET_MAIL, COUNT };
+enum Screen { FACE, MENU, CLOCK, CHRONO, PORTAL, GAMES, POMODORO, GYM, PAIR, PLAYER, COUNTDOWN, WATER, ALARM, LAPS, OPTIONS, STATUS, COLORS, SIZE_PICK, QUESTS, TROPHIES, STORE, JOURNAL, SHOW, STYLES, DAILY, DIAG, VOL, ENERGY, HIBERNATE, POWER_OFF, LOCAL_WEATHER, FOOTBALL, HEADLINES, DISPLAY_PREFS, TASK_LIST, PET_HOUSE, PET_PROFILE, PET_MAIL, REBIRTH, COUNT };
 Screen page=FACE;
 enum Shortcut { PET_TAB, FOCUS_TAB, STATUS_TAB, MENU_TAB };
 int tab=PET_TAB;
 int weekdayIndex=-1;
 Tick awardAt=0;
 int awardId=-1;
-const char *items[]={"Olhos","Menu","Relogio","Cronometro","Painel","Jogos","Foco","Treino","Ritmo","Treino Ritmo","Temporizador","Hidratacao","Alarmes","Voltas","Ajustes","Meu pet","Cor dos olhos","Tamanho","Missoes","Conquistas","Acessorios","Diario","Expressoes","Colecao","Semana","Sistema","Volume","Energia","Hibernar","Desligar","Clima","Sao Paulo FC","Noticias","Tela","Tarefas","Casa","Personalidade","Carta"};
+const char *items[]={"Olhos","Menu","Relogio","Cronometro","Painel","Jogos","Foco","Treino","Ritmo","Treino Ritmo","Temporizador","Hidratacao","Alarmes","Voltas","Ajustes","Meu pet","Cor dos olhos","Tamanho","Missoes","Conquistas","Acessorios","Diario","Expressoes","Colecao","Semana","Sistema","Volume","Energia","Hibernar","Desligar","Clima","Sao Paulo FC","Noticias","Tela","Tarefas","Casa","Personalidade","Carta","Renascer"};
 static_assert(sizeof items/sizeof *items==COUNT,"menu");
 int selected=CLOCK, hour=-1, minuteOfHour=0;
 bool dirty=false, wifi=false, saveFailed=false;
@@ -143,8 +143,8 @@ void load(){
   if(x1.valid() && (!x2.valid() || int32_t(x1.seq-x2.seq)>0))extra=x1;
   else if(x2.valid())extra=x2;
   Save x,y;
-  if(memory.getBytesLength("v4a")==sizeof x)memory.getBytes("v4a",&x,sizeof x);
-  if(memory.getBytesLength("v4b")==sizeof y)memory.getBytes("v4b",&y,sizeof y);
+  loadSlot(memory,"v4a",x);
+  loadSlot(memory,"v4b",y);
   if(auto current=latest(x,y)){
     state=*current;
     // Registro anterior ao v4: já migrado, só ocupava espaço na NVS.
@@ -182,8 +182,66 @@ void textLine(const char*,int,uint16_t=white,int=1);
 #include "Portal.h"
 #include "Power.h"
 void scroll(const char*,int,Tick);
+void receiveFitXP(const char *,uint32_t,Tick);
 #include "Fit.h"
+void receiveFitXP(const char *owner,uint32_t total,Tick n){
+  if(!nv)return;
+  // Ao vincular outra conta após renascer, ignore o histórico já existente nela.
+  if(state.start.active&&strcmp(state.owner,owner)){
+    strcpy(state.owner,owner);state.credited=total;
+    state.start.workouts=fit::baseline=fit::plan.total;
+    dirty=true;return;
+  }
+  if(!total&&strcmp(state.owner,owner)){strcpy(state.owner,owner);state.credited=0;dirty=true;}
+  const uint32_t before=pet.xp/100;
+  const int gained=creditFit(memory,state,owner,total);
+  if(gained<0){notice("Erro memoria XP",SAD,n);return;}
+  if(!gained)return;
+  dirty=true;
+  static char label[24];
+  if(pet.xp/100>before)life.entry(GROW);
+  snprintf(label,sizeof label,"Ritmo +%d XP",gained);
+  notice(label,PROUD,n);
+}
 #include "Online.h"
+uint8_t &petSeals(){return state.start.active?state.start.seals:extra.badges;}
+uint8_t earnedSeals(){
+  const auto &start=state.start;
+  uint32_t wins=extra.wins>=start.wins?extra.wins-start.wins:0;
+  unsigned base=start.active&&life.born==extra.history[0].day?start.focusMin:0;
+  return (wins>=1)|((wins>=25)<<1)|((extra.history[0].focusMin>=base+extra.goal)<<2)|
+         (((start.active?start.styles:extra.unlocked)==15)<<3);
+}
+void leaveBirth(const char *msg,Tick n,bool success=false){
+  fit::restart=fit::Restart{};
+  page=success?FACE:MENU;tab=PET_TAB;lastInput=n;
+  if(msg)notice(msg,success?HAPPY:DRY,n,3500);
+}
+void birthTick(Tick n,Event e,bool alert){
+  auto &r=fit::restart;
+  if(alert){leaveBirth(nullptr,n);return;}
+  if(e==A||e==B||e==BACK||e==HOLD||e==RESET){leaveBirth(nullptr,n);return;}
+  const bool both=keys.a.down&&keys.b.down&&keys.a.raw&&keys.b.raw&&!screen.suppress;
+  if(!r.waiting){
+    if(!r.hold(both,n))return;
+    if(!nv){leaveBirth("Erro de memoria",n);return;}
+    if(fit::box.count||fit::blocked){leaveBirth("Confira fila Ritmo",n);return;}
+    if(fit::pairing){leaveBirth("Aguarde o pareamento",n);return;}
+    if(fit::box.linked){r.begin(n);fit::wake();return;}
+  }else{
+    if(!fit::box.linked||n-r.since>=30000){leaveBirth("Sem sync. Tente de novo",n);return;}
+    if(!r.ready)return;
+    if(fit::box.count||fit::blocked||strcmp(fit::plan.session,"-")){
+      leaveBirth("Finalize no Ritmo",n);return;
+    }
+  }
+  if(!restartPet(memory,state,state.owner,state.credited,fit::plan.total,extra.wins,extra.history[0].focusMin)){
+    leaveBirth("Falha ao salvar",n);return;
+  }
+  dirty=false;saveFailed=false;fit::baseline=state.start.workouts;
+  awardId=-1;touch=Touch{};acting=Acting{};
+  leaveBirth("Renasci! Nivel 1",n,true);
+}
 // Le a bateria a cada 2 s (8 amostras), troca Mesa/Portatil no modo automatico, avisa com
 // a bateria fraca e, no nivel critico, grava tudo e hiberna 30 min antes de a tensao cair
 // ao ponto de reiniciar no meio de uma gravacao.
@@ -314,6 +372,7 @@ void action(Event e,Tick n){
     if(e==A)selected=selected+1==COUNT?CLOCK:selected+1;
     if(e==B){
       page=Screen(selected);cursor=0;duration=0;
+      if(page==REBIRTH)fit::restart=fit::Restart{};
       if(page>=PET_HOUSE && page<=PET_MAIL){
         visit=page==PET_HOUSE?HOUSE:page==PET_PROFILE?PROFILE:MAIL;
         if(visit==MAIL && persona.unread){persona.unread=0;personaDirty=true;}
@@ -368,6 +427,7 @@ void action(Event e,Tick n){
         if(life.coins<uint32_t(costs[cursor])){notice("Faltam moedas",DRY,n);return;}
         life.coins-=costs[cursor];extra.unlocked|=1<<cursor;
       }
+      if(state.start.active)state.start.styles|=1<<cursor;
       extra.style=cursor;moreDirty=dirty=true;commit(n);page=FACE;
     }
   }else if(page==PAIR){
@@ -444,7 +504,9 @@ void action(Event e,Tick n){
   }else if(page==STORE){
     if(e==A)cursor=(cursor+1)%5;
     if(e==B){
-      if(life.equip(cursor)){dirty=true;commit(n);notice("Equipado!",PROUD,n);}
+      if(life.equip(cursor)){
+        if(state.start.active)state.start.accessories|=1<<cursor;
+        dirty=true;commit(n);notice("Equipado!",PROUD,n);}
       else notice("Faltam moedas",DRY,n);
     }
   }else if(page==JOURNAL || page==TROPHIES || page==SHOW || page==STATUS){
@@ -499,8 +561,9 @@ void scroll(const char *s,int y,Tick n){
   for(int i=0;i<20;i++){int j=(pos+i)%(len+4);buf[i]=j<len?s[j]:' ';}
   textLine(buf,y);
 }
+int portraitLevel(){return fit::box.linked?fit::fitLevel(fit::workouts(fit::plan.total)):state.start.active?1:0;}
 void eyes(Mood m,Tick n){
-  portrait.paint(g,m,n,n-acting.began,life,pet.palette,seed,1+pet.xp/100);
+  portrait.paint(g,m,n,n-acting.began,life,pet.palette,seed,1+pet.xp/100,portraitLevel());
 }
 const char* const expressions[]={"Ironico","Carinhoso","Brincalhao","Com sono","Feliz","Irritado","Focado","Musical","Curioso","Dormindo","Triste","Entediado","Rindo","Piscadinha","Espirro","Mosca","Borboleta","Confuso","Surpreso","Bocejo","Apaixonado","Orgulhoso","Timido","Suando","Bravo","Pensando","Sonhando","Estrelinhas"};
 static_assert(sizeof expressions/sizeof *expressions==MOOD_COUNT,"expressoes");
@@ -638,6 +701,20 @@ void draw(Tick n){
         textLine("A Mudar tempo",51);textLine("B Ir a Desligar",65);
         textLine(naps[cursor]?"Alarmes pausados":"So o reset acorda",80,gold);
         textLine("B 3s Hibernar",96,cyan);break;
+      case REBIRTH:{
+        const auto &r=fit::restart;
+        if(r.waiting){
+          textLine("Consultando Ritmo",39,cyan);
+          textLine("A para cancelar",70);break;
+        }
+        textLine("Zerar personagem?",27,gold);
+        textLine("XP, moedas e selos",40);
+        textLine("Voltar ao nivel 1",52);
+        textLine("Mantem seu Ritmo",65,cyan);
+        textLine("Segure A+B por 5s",81,gold);
+        g.fillRoundRect(8,94,112,5,2,cardBlue);
+        if(r.holding)g.fillRect(8,94,(n-r.held)*112/5000,5,cyan);
+        textLine("A ou B cancela",110,muted);break;}
       case POWER_OFF:
         textLine("Salvar e parar?",32,white);
         textLine("A Cancelar",54);textLine("B 3s e solte",72,cyan);
@@ -646,9 +723,9 @@ void draw(Tick n){
       case DAILY:
         snprintf(b,sizeof b,"Pontos %d/12",extra.weekPoints);textLine(b,29);
         snprintf(b,sizeof b,"Foco %d/%d min",extra.history[0].focusMin,extra.goal);textLine(b,47);
-        snprintf(b,sizeof b,"Vitorias %lu",(unsigned long)extra.wins);textLine(b,64);
+        snprintf(b,sizeof b,"Vitorias %lu",(unsigned long)(extra.wins>=state.start.wins?extra.wins-state.start.wins:0));textLine(b,64);
         textLine(extra.weekly?"Bonus recebido":"12 pontos +10 moedas",83,gold);
-        snprintf(b,sizeof b,"Selos %d/4",int(extra.badges&1)+int(extra.badges>>1&1)+int(extra.badges>>2&1)+int(extra.badges>>3&1));textLine(b,102,cyan);break;
+        snprintf(b,sizeof b,"Selos %d/4",int(petSeals()&1)+int(petSeals()>>1&1)+int(petSeals()>>2&1)+int(petSeals()>>3&1));textLine(b,102,cyan);break;
       case DIAG:
 #if ARQ_WEB
         snprintf(b,sizeof b,"RAM %lu KB",(unsigned long)ESP.getFreeHeap()/1024);textLine(b,32);
@@ -726,12 +803,12 @@ void draw(Tick n){
         textLine(cursor==3 && !cfg.reminder?"Desligado":b,50,white,2);
         textLine("A Prox   B Muda",85);textLine("B 1s Salvar e sair",104,muted);break;}
       case SHOW:
-        portrait.paint(g,Mood(cursor),n,n%4600,life,pet.palette,seed,1+pet.xp/100);
+        portrait.paint(g,Mood(cursor),n,n%4600,life,pet.palette,seed,1+pet.xp/100,portraitLevel());
         g.fillRoundRect(5,83,118,21,5,cardBlue);textLine(expressions[cursor],90,white);textLine("A Prox    B Menu",116,muted);break;
       case STORE:{
         snprintf(b,sizeof b,"%lu moedas",(unsigned long)life.coins);textLine(b,5,gold);
         Life preview=life;preview.gear=cursor;
-        portrait.paint(g,DRY,n,0,preview,pet.palette,seed,1);
+        portrait.paint(g,DRY,n,0,preview,pet.palette,seed,1,portraitLevel());
         textLine(gearNames[cursor],91);snprintf(b,sizeof b,"B Comprar por %d",prices[cursor]);
         textLine(life.owned&(1<<cursor)?"B Equipar":b,108,cyan);break;}
       case JOURNAL:
@@ -746,7 +823,7 @@ void draw(Tick n){
         textLine(life.done&4?"Foco 1/1":"Foco 0/1",70);
         textLine("+3 moedas / +10 XP",101,gold);break;
       case STATUS:{
-        if(!cursor){productivity();break;}
+        if(!cursor){experienceStatus();break;}
         if(cursor==2){
           textLine(life.role(pet),29,gold);
           snprintf(b,sizeof b,"Idade %lu dias",(unsigned long)life.age());textLine(life.day?b:"Idade sem data",46);
@@ -762,7 +839,7 @@ void draw(Tick n){
         }
         snprintf(b,sizeof b,"Nivel %lu  XP %lu",1ul+pet.xp/100,(unsigned long)pet.xp);textLine(b,92);
         if(saveFailed || configError)textLine("Falha na memoria",108,gold);
-        else {snprintf(b,sizeof b,"Focos %lu",(unsigned long)pet.focus);textLine(b,108,muted);}break;}
+        else {snprintf(b,sizeof b,"Proximo +%u XP",100u-unsigned(pet.xp%100));textLine(b,108,muted);}break;}
       case SIZE_PICK:{
         const char *sizes[]={"Pequeno","Medio","Grande"};
         eyes(DRY,n);textLine(sizes[life.size],94);textLine("A Muda   B Salva",111);break;}
@@ -810,7 +887,7 @@ inline void appBegin(){
   battery.grace=!batterySleep;batterySleep=false;
 #endif
   bootC3::mark(bootC3::STEP_STORAGE);
-  g.setTextWrap(false);load();fit::begin();screen.begin(millis());
+  g.setTextWrap(false);load();fit::begin();fit::baseline=state.start.workouts;screen.begin(millis());
   if(nv)powerAuto=memory.getUChar("powerAuto",0)!=0;
   batterySample(millis());
   if(powerAuto&&battery.valid)extra.portable=battery.onBattery();
@@ -954,7 +1031,9 @@ inline void appTick(){
     if(page==FACE && visit==HOME_FACE && !sleep && !focus.running && !phone::snapshot().playing &&
         n-speechAt>=300000 && n-noticed>=duration && dice()%3==0){
       auto m=life.mood(pet,hour,false,false);
-      notice(life.say(m,dice()),m,n,3600);speechAt=n;
+      const auto roll=dice();
+      const char *phrase=(m==DRY||m==FUN||m==SWEET)?ageLine(portraitLevel(),roll):nullptr;
+      notice(phrase?phrase:life.say(m,roll),m,n,3600);speechAt=n;
     }
   }
   assist.tick(n,life.sleeping(hour));
@@ -965,8 +1044,8 @@ inline void appTick(){
   if(extra.notify && notification>=0)notice(notification==1?"Ligacao iPhone":notification==2?"Chamada perdida":"Aviso no iPhone",SURPRISE,n);
   int bonus=extra.weeklyBonus();
   if(bonus){life.coins+=bonus;moreDirty=dirty=true;notice("Bonus semanal!",STAR,n);}
-  uint8_t unlock=(extra.wins>=1)|((extra.wins>=25)<<1)|((extra.history[0].focusMin>=extra.goal)<<2)|((extra.unlocked==15)<<3);
-  if(unlock&~extra.badges){extra.badges|=unlock;life.coins+=2;dirty=moreDirty=true;}
+  const uint8_t unlock=earnedSeals();
+  if(unlock&~petSeals()){petSeals()|=unlock;life.coins+=2;dirty=moreDirty=true;}
   bool alert=taskDue || assist.pending || phone::pin>=0 || clearing;
   bool playing=page==GAMES && game.phase==Arcade::PLAY;
   // Sem vínculo a tela mostra o código de 6 dígitos: vale o prazo normal.
@@ -974,7 +1053,8 @@ inline void appTick(){
   Event event=screen.read(!digitalRead(KEY_A),!digitalRead(KEY_B),n,alert || playing || bootC3::show);
   if(bootC3::show && !alert && event!=NONE){
     bootC3::show=false;lastInput=n;duration=0;
-  }else action(event,n);
+  }else if(page==REBIRTH){birthTick(n,event,alert);if(alert)action(event,n);}
+  else action(event,n);
 #if ARQ_BLE
   phone::inMenu=page==PAIR;
   if(page!=PAIR)queued=radio::OFF;
@@ -1001,7 +1081,7 @@ inline void appTick(){
     notice(connected?"Oi, iPhone!":"Perdi o sinal",connected?HAPPY:SAD,n);
   }
   uint8_t previousBadges=life.badges;
-  bool badge=life.badgesFor(pet);
+  bool badge=life.badgesFor(pet,state.start.active?state.start.accessories:31);
   if(badge && (page==FACE || page==POMODORO)){
     for(int i=0;i<8;i++)if((life.badges & ~previousBadges)&(1<<i)){awardId=i;break;}
     awardAt=n;
