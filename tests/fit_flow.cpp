@@ -171,5 +171,20 @@ int main(){
   // Dois exercícios seguidos com o mesmo nome curto: a série recomeça e separa os dois.
   for(int i=0;i<6;i++)strcpy(p.row[i].name,"Igual");
   assert(fit::groupEnd(p,0)==3&&fit::groupEnd(p,3)==6);
+  auto &reset=fit::restart;
+  assert(!reset.hold(true,0)&&!reset.hold(true,4999));
+  assert(!reset.hold(false,5000)&&!reset.hold(true,5001));
+  assert(!reset.hold(true,10000)&&reset.hold(true,10001));
+  // Uma resposta que já estava em voo ou sem XP não pode confirmar.
+  fit::box.linked=true;reset.begin(10001);
+  receive(initial+"\nxp|abcd12345678|92!",board);
+  assert(!reset.ready);
+  fit::urgent=true;fit::box.count=0;fit::edit=0;fit::picking=false;
+  assert(fit::prepare(board));receive(initial,board);assert(!reset.ready);
+  fit::urgent=true;assert(fit::prepare(board));
+  receive(initial+"\nxp|abcd12345678|92!",board);assert(reset.ready);
+  fit::baseline=180;
+  assert(fit::workouts(179)==0&&fit::fitLevel(fit::workouts(180))==1);
+  assert(fit::fitLevel(fit::workouts(183))==2&&fit::fitLevel(fit::workouts(380))==100);
   puts("fluxo Fit OK");
 }
