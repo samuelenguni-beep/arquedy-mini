@@ -823,7 +823,7 @@ void draw(Tick n){
         textLine(life.done&4?"Foco 1/1":"Foco 0/1",70);
         textLine("+3 moedas / +10 XP",101,gold);break;
       case STATUS:{
-        if(!cursor){productivity();break;}
+        if(!cursor){experienceStatus();break;}
         if(cursor==2){
           textLine(life.role(pet),29,gold);
           snprintf(b,sizeof b,"Idade %lu dias",(unsigned long)life.age());textLine(life.day?b:"Idade sem data",46);
@@ -839,7 +839,7 @@ void draw(Tick n){
         }
         snprintf(b,sizeof b,"Nivel %lu  XP %lu",1ul+pet.xp/100,(unsigned long)pet.xp);textLine(b,92);
         if(saveFailed || configError)textLine("Falha na memoria",108,gold);
-        else {snprintf(b,sizeof b,"Focos %lu",(unsigned long)pet.focus);textLine(b,108,muted);}break;}
+        else {snprintf(b,sizeof b,"Proximo +%u XP",100u-unsigned(pet.xp%100));textLine(b,108,muted);}break;}
       case SIZE_PICK:{
         const char *sizes[]={"Pequeno","Medio","Grande"};
         eyes(DRY,n);textLine(sizes[life.size],94);textLine("A Muda   B Salva",111);break;}
